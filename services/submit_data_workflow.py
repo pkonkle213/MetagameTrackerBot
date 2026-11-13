@@ -1,4 +1,5 @@
 import logging
+from typing import Any
 
 from discord import Interaction
 from discord.ext import commands
@@ -158,6 +159,33 @@ async def NotifyNewEventSubmission(
     await MessageHubs(bot, event, hub_message)
 
 
+async def _request_data_confirmation(
+    modal: SubmitManualDataModal | SubmitCSVDataModal | SubmitMeleeDataModal,
+    event: Event,
+    input_type: int,
+    store: Store,
+    game: Game,
+    format: Format,
+) -> tuple[ConfirmData, bool, Any]:
+    output, view = BuildDataReview(
+        data=modal.converted_data,
+        event=event,
+        input_type=input_type,
+        store=store,
+        game=game,
+        format=format,
+    )
+    for message in output:
+        await modal.interaction.followup.send(message, ephemeral=True)
+    review_message = await modal.interaction.followup.send(
+        "Please select continue if the data is accurate",
+        ephemeral=True,
+        view=view,
+    )
+    timed_out = await view.wait()
+    return view, timed_out, review_message
+
+
 async def SubmitEventDataWorkflow(
     bot: commands.Bot,
     interaction: Interaction,
@@ -190,15 +218,11 @@ async def SubmitEventDataWorkflow(
             return
 
         data = modal.converted_data
-        output, view = BuildDataReview(data, event, input_type, store, game, format)
-        for message in output:
-            await modal.interaction.followup.send(message, ephemeral=True)
-        review_message = await modal.interaction.followup.send(
-            "Please select continue if the data is accurate",
-            ephemeral=True,
-            view=view,
+        view, confirmation_timed_out, review_message = (
+            await _request_data_confirmation(
+                modal, event, input_type, store, game, format
+            )
         )
-        confirmation_timed_out = await view.wait()
         if confirmation_timed_out:
             DiscardStagedSourceFiles(data)
             await review_message.edit(
