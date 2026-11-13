@@ -1,8 +1,7 @@
-from psycopg import AsyncConnection
 from psycopg.errors import UniqueViolation
 from psycopg.rows import scalar_row
 
-from settings import DATABASE_URL
+from infrastructure.database import database_connection
 from tuple_conversions import Pairing, Standing
 
 
@@ -11,7 +10,7 @@ async def InsertPairing(
 ) -> int | None:
     try:
         async with (
-            await AsyncConnection.connect(DATABASE_URL) as conn,
+            database_connection() as conn,
             conn.cursor(row_factory=scalar_row) as cur,
         ):
             command = """
@@ -55,7 +54,7 @@ async def ReplaceEventPairings(
 ) -> None:
     """Atomically replace an event's pairings and remove its obsolete standings."""
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor() as cur,
     ):
         await cur.execute("DELETE FROM pairings WHERE event_id = %s", [event_id])
@@ -94,7 +93,7 @@ async def CheckPairings(
     event_id: int, round_number: int, p1name: str, p2name: str
 ) -> bool:
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor() as cur,
     ):
         command = """
@@ -123,7 +122,7 @@ async def InsertStanding(
     event_id: int, player: Standing, submitter_id: int
 ) -> int | None:
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor(row_factory=scalar_row) as cur,
     ):
         try:

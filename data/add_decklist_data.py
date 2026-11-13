@@ -1,8 +1,7 @@
-from psycopg import AsyncConnection
 from psycopg.rows import scalar_row
 
 from custom_errors import KnownError
-from settings import DATABASE_URL
+from infrastructure.database import database_connection
 from tuple_conversions import Card, Format
 
 
@@ -10,7 +9,7 @@ async def AddDeck(
     player_name: str, event_id: int, link: str | None = None
 ) -> int:
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor(row_factory=scalar_row) as cur,
     ):
         command = """
@@ -33,7 +32,7 @@ async def AddCards(deck_id: int, cards: list[Card]) -> int:
     ]
 
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor() as cur,
     ):
         command = """
@@ -57,7 +56,7 @@ def ConvertInputToPostgresArray(input_list: list[Card]) -> str:
 async def SelectArchetype(cards: list[Card], format: Format) -> str:
     maindeck = ConvertInputToPostgresArray(cards)
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor() as cur,
     ):
         command = """

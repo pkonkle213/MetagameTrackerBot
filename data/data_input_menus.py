@@ -1,16 +1,7 @@
-from typing import NamedTuple
-
-from psycopg import AsyncConnection
 from psycopg.rows import class_row
 
-from settings import DATABASE_URL
+from infrastructure.database import database_connection
 from tuple_conversions import Event, EventType, Format, Game, Store
-
-
-class EventSelect(NamedTuple):
-    id: int
-    event_name: str
-    events: int
 
 
 async def GetPreviousEvents(
@@ -22,7 +13,7 @@ async def GetPreviousEvents(
     archetypes: bool = False,
 ) -> list[Event]:
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor(row_factory=class_row(Event)) as cur,
     ):
         command = f"""
@@ -65,7 +56,7 @@ async def GetPreviousEvents(
 
 async def GetEventTypes(discord_id: int, game: Game, format: Format) -> list[EventType]:
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor(row_factory=class_row(EventType)) as cur,
     ):
         command = """

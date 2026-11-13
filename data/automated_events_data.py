@@ -1,10 +1,8 @@
 from typing import NamedTuple
 
-from psycopg import AsyncConnection
 from psycopg.rows import class_row
 
-from settings import DATABASE_URL, DATAGUILDID
-from tuple_conversions import Game
+from infrastructure.database import database_connection
 
 
 class StaleEvents(NamedTuple):
@@ -19,7 +17,7 @@ class StaleEvents(NamedTuple):
 
 async def ThreeDayOldEvents() -> list[StaleEvents]:
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor(row_factory=class_row(StaleEvents)) as cur,
     ):
         command = """
@@ -52,24 +50,3 @@ async def ThreeDayOldEvents() -> list[StaleEvents]:
         await cur.execute(command)
         rows = await cur.fetchall()
         return rows
-
-async def GetGameForDataHub() -> list[Game]:
-    async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
-        conn.cursor(row_factory=class_row(Game)) as cur,
-    ):
-        command = """
-        SELECT DISTINCT
-            g.id,
-            g.game_name
-        FROM
-            games g
-            INNER JOIN game_category_maps gcm ON gcm.game_id = g.id
-        WHERE
-            gcm.discord_id = %s
-        ORDER BY
-            g.game_name
-        """
-
-        await cur.execute(command, [DATAGUILDID])
-        return await cur.fetchall()
