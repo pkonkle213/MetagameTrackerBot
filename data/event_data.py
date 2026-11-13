@@ -5,6 +5,7 @@ from psycopg import AsyncConnection
 from psycopg.rows import class_row, scalar_row
 
 from custom_errors import KnownError
+from infrastructure.database import database_connection
 from settings import DATABASE_URL
 from tuple_conversions import Event, Format, Game, Hub, PlayerArchetype, Region, Store
 
@@ -164,7 +165,7 @@ class EventResult(NamedTuple):
 
 async def GetEventDetails(event_id: int) -> list[EventResult]:
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor(row_factory=class_row(EventResult)) as cur,
     ):
         command = """

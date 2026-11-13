@@ -1,10 +1,9 @@
 from datetime import date
 from typing import NamedTuple
 
-from psycopg import AsyncConnection
 from psycopg.rows import class_row
 
-from settings import DATABASE_URL
+from infrastructure.database import database_connection
 
 
 class MetagameHeatmapRow(NamedTuple):
@@ -125,7 +124,7 @@ async def GetMetagameHeatmap(
     """
 
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor(row_factory=class_row(MetagameHeatmapRow)) as cur,
     ):
         await cur.execute(

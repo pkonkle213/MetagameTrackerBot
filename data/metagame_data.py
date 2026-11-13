@@ -1,7 +1,6 @@
-from psycopg import AsyncConnection
 from psycopg.rows import class_row
 
-from settings import DATABASE_URL
+from infrastructure.database import database_connection
 from tuple_conversions import Event, League, MetagameResult
 
 
@@ -48,7 +47,7 @@ async def GetStoreLeagueMetagame(league: League) -> list[MetagameResult]:
 
 async def GetLeagueMetagame(metagame: str) -> list[MetagameResult]:
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor(row_factory=class_row(MetagameResult)) as cur,
     ):
         command = f"""
@@ -76,7 +75,7 @@ async def GetLeagueMetagame(metagame: str) -> list[MetagameResult]:
 
 async def OneEventMetagame(event: Event) -> list[MetagameResult]:
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor(row_factory=class_row(MetagameResult)) as cur,
     ):
         command = """
@@ -115,7 +114,7 @@ async def OneEventMetagame(event: Event) -> list[MetagameResult]:
 
 async def GetTheMetagame(criteria: str) -> list[MetagameResult]:
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor(row_factory=class_row(MetagameResult)) as cur,
     ):
         command = f"""

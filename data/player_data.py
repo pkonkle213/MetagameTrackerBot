@@ -1,9 +1,8 @@
-from psycopg.rows import class_row
 from typing import NamedTuple
 from datetime import date
-from settings import DATABASE_URL, DATAGUILDID
-from psycopg import AsyncConnection
-from settings import BOTGUILDID
+from psycopg.rows import class_row
+
+from infrastructure.database import database_connection
 from tuple_conversions import Format, Game, Store, League, TopPlayers
 
 
@@ -16,7 +15,7 @@ async def GetStats(
     end_date: date,
 ):
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor() as cur,
     ):
         command = f"""
@@ -101,7 +100,7 @@ async def GetTopPlayerData(
     end_date: date,
 ) -> list[TopPlayers]:
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor(row_factory=class_row(TopPlayers)) as cur,
     ):
         command = f"""
