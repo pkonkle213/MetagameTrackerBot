@@ -2,11 +2,10 @@ from datetime import date
 from typing import NamedTuple
 
 from discord import DMChannel, GroupChannel, Interaction
-from psycopg import AsyncConnection
 from psycopg.rows import kwargs_row
 
 from custom_errors import KnownError
-from settings import DATABASE_URL
+from infrastructure.database import database_connection
 from tuple_conversions import Format, Game, Hub, Region, Store, InteractionObjects
 
 
@@ -96,7 +95,7 @@ async def GetObjectsFromInteraction(
     category_id = interaction.channel.category_id
 
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor(row_factory=kwargs_row(interaction_row)) as cur,
     ):
         command = """

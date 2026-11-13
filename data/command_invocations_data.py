@@ -1,11 +1,9 @@
-from psycopg import AsyncConnection
-
-from settings import DATABASE_URL
+from infrastructure.database import database_connection
 
 
 async def EnsureCommandInvocationsTable() -> None:
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor() as cur,
     ):
         await cur.execute(
@@ -46,7 +44,7 @@ async def LogCommandInvocation(
     has_mt_store_role: bool,
 ) -> None:
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor() as cur,
     ):
         await cur.execute(

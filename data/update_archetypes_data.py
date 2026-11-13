@@ -1,6 +1,6 @@
 from psycopg.rows import scalar_row
-from settings import DATABASE_URL
-from psycopg import AsyncConnection
+
+from infrastructure.database import database_connection
 from tuple_conversions import Store, Game, Format
 
 
@@ -17,7 +17,7 @@ async def AddUpdatedArchetypes(
     submitter_discord_name: str,
 ) -> int:
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor(row_factory=scalar_row) as cur,
     ):
         command = """
