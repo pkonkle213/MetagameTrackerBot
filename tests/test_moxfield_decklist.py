@@ -4,6 +4,7 @@ from unittest.mock import AsyncMock, Mock, patch
 
 from api_calls import moxfield_decklist
 from custom_errors import KnownError
+from tuple_conversions import Card
 
 
 class MoxfieldDeckIdTests(unittest.TestCase):
@@ -26,6 +27,36 @@ class MoxfieldDeckIdTests(unittest.TestCase):
             moxfield_decklist.GetMoxfieldDeckId(
                 "https://example.com/decks/abc123"
             )
+
+
+class MoxfieldCardParsingTests(unittest.TestCase):
+    def test_parses_mainboard_and_sideboard_before_persistence(self):
+        deck_data = {
+            "mainboard": {
+                "one": {
+                    "card": {
+                        "name": "Forest",
+                        "legalities": {"standard": "legal"},
+                    },
+                    "quantity": 4,
+                }
+            },
+            "sideboard": {
+                "two": {
+                    "card": {
+                        "name": "Negate",
+                        "legalities": {"standard": "legal"},
+                    },
+                    "quantity": 2,
+                }
+            },
+        }
+
+        cards = moxfield_decklist._ParseMoxfieldCards(
+            deck_data, SimpleNamespace(moxfield_check="standard")
+        )
+
+        self.assertEqual(cards, [(4, "Forest", True), (2, "Negate", False)])
 
 
 class GetMoxfieldArchetypeTests(unittest.IsolatedAsyncioTestCase):
@@ -138,6 +169,85 @@ class GetMoxfieldArchetypeTests(unittest.IsolatedAsyncioTestCase):
                 )
 
         add_cards.assert_not_awaited()
+
+    async def test_illegal_card_is_rejected_before_creating_deck(self):
+        response = SimpleNamespace(
+            raise_for_status=lambda: None,
+            json=lambda: {
+                "mainboard": {
+                    "one": {
+                        "card": {
+                            "name": "Illegal Card",
+                            "legalities": {"standard": "not_legal"},
+                        },
+                        "quantity": 1,
+                    }
+                },
+                "sideboard": {},
+            },
+        )
+        with (
+            patch.object(moxfield_decklist.requests, "get", return_value=response),
+            patch.object(
+                moxfield_decklist, "AddDeck", new=AsyncMock(return_value=10)
+            ) as add_deck,
+        ):
+            with self.assertRaisesRegex(KnownError, "not legal in Standard format"):
+                await moxfield_decklist.GetMoxfieldArchetype(
+                    "abc123",
+                    SimpleNamespace(id=5),
+                    SimpleNamespace(
+                        format_name="Standard", moxfield_check="standard"
+                    ),
+                    "Player One",
+                )
+
+        add_deck.assert_not_awaited()
+
+    async def test_parsed_cards_use_the_saved_deck_id(self):
+        response = SimpleNamespace(
+            raise_for_status=lambda: None,
+            json=lambda: {
+                "mainboard": {
+                    "one": {
+                        "card": {
+                            "name": "Forest",
+                            "legalities": {"standard": "legal"},
+                        },
+                        "quantity": 3,
+                    }
+                },
+                "sideboard": {},
+            },
+        )
+        with (
+            patch.object(moxfield_decklist.requests, "get", return_value=response),
+            patch.object(
+                moxfield_decklist, "AddDeck", new=AsyncMock(return_value=10)
+            ),
+            patch.object(
+                moxfield_decklist, "AddCards", new=AsyncMock()
+            ) as add_cards,
+            patch.object(
+                moxfield_decklist,
+                "SelectArchetype",
+                new=AsyncMock(return_value="Control"),
+            ),
+        ):
+            result = await moxfield_decklist.GetMoxfieldArchetype(
+                "abc123",
+                SimpleNamespace(id=5),
+                SimpleNamespace(
+                    format_name="Standard", moxfield_check="standard"
+                ),
+                "Player One",
+            )
+
+        self.assertEqual(result, "Control")
+        add_cards.assert_awaited_once()
+        deck_id, cards = add_cards.await_args.args
+        self.assertEqual(deck_id, 10)
+        self.assertEqual(cards, [Card(10, 3, "Forest", True)])
 
 
 if __name__ == "__main__":

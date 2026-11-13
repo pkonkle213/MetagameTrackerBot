@@ -1,7 +1,10 @@
-from custom_errors import KnownError
 import re
-import requests
+from typing import Any
 from urllib.parse import urlparse
+
+import requests
+
+from custom_errors import KnownError
 from data.add_decklist_data import AddDeck, AddCards, SelectArchetype
 from tuple_conversions import Format, Card, Event
 
@@ -25,15 +28,38 @@ def GetMoxfieldDeckId(url_or_id: str) -> str:
   return deck_id
 
 
+def _ParseMoxfieldCards(
+  deck_data: dict[str, Any], format: Format
+) -> list[tuple[int, str, bool]]:
+  cards = []
+  for board_name, is_mainboard in (("mainboard", True), ("sideboard", False)):
+    board = deck_data.get(board_name) or {}
+    for details in board.values():
+      card = details.get("card") or {}
+      card_name = card.get("name")
+      quantity = details.get("quantity")
+      if not isinstance(card_name, str) or not card_name.strip():
+        raise KnownError("Moxfield returned an invalid decklist.")
+      if not isinstance(quantity, int) or isinstance(quantity, bool) or quantity <= 0:
+        raise KnownError("Moxfield returned an invalid decklist.")
+
+      legalities = card.get("legalities") or {}
+      if legalities.get(format.moxfield_check.lower()) == "not_legal":
+        raise KnownError(f"{card_name} is not legal in {format.format_name} format")
+
+      cards.append((quantity, card_name, is_mainboard))
+  return cards
+
+
 async def GetMoxfieldArchetype(
   url:str,
   event:Event,
   format:Format,
   player_name:str
 ) -> str:
-  deck_id = GetMoxfieldDeckId(url)
-  api_url = f"https://api2.moxfield.com/v2/decks/all/{deck_id}"
-  canonical_link = f"https://moxfield.com/decks/{deck_id}"
+  moxfield_deck_id = GetMoxfieldDeckId(url)
+  api_url = f"https://api2.moxfield.com/v2/decks/all/{moxfield_deck_id}"
+  canonical_link = f"https://moxfield.com/decks/{moxfield_deck_id}"
   
   headers = {
     'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
@@ -49,30 +75,21 @@ async def GetMoxfieldArchetype(
 
   
   deck_data = response.json()
-  cards:list[Card] = []
+  parsed_cards = _ParseMoxfieldCards(deck_data, format)
   
   # Save the decklist in the db
   # 1) Make a new deck
-  deck_id = await AddDeck(player_name, event.id, canonical_link)
-  if deck_id is None:
+  saved_deck_id = await AddDeck(player_name, event.id, canonical_link)
+  if saved_deck_id is None:
     raise KnownError("Unable to add new deck")
   
-  # Loop through cards and make decklist of card qty, name, and check if legal
-  for board_name in ["mainboard", "sideboard"]:
-    board = deck_data.get(board_name, {})
-    for card_id, details in board.items():
-      card_name = details.get("card", {}).get("name")
-      card_qty = details.get("quantity")
-      in_main = board_name == "mainboard"
-      legal = details.get("card").get("legalities").get(format.moxfield_check.lower())
-      if legal == 'not_legal':
-        raise KnownError(f"{card_name} is not legal in {format.format_name} format")
-        
-      cards.append(Card(deck_id, card_qty, card_name, in_main))
+  cards = [
+    Card(saved_deck_id, quantity, card_name, is_mainboard)
+    for quantity, card_name, is_mainboard in parsed_cards
+  ]
 
-  
   # 2) Input qty and card names for decklist
-  rows = await AddCards(deck_id, cards)
+  await AddCards(saved_deck_id, cards)
 
   # 3) Determine Archetype
   archetype_guess = await SelectArchetype(cards, format)
