@@ -186,6 +186,7 @@ async def SubmitEventDataWorkflow(
             return
 
         if getattr(modal, "conversion_failed", False) is True:
+            DiscardStagedSourceFiles(modal.converted_data)
             return
 
         data = modal.converted_data

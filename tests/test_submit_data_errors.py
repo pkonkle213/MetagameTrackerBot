@@ -75,18 +75,28 @@ class SubmissionModalErrorTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_csv_conversion_failure_is_reported_and_marked_failed(self):
         modal = submit_csv_modal.SubmitCSVDataModal(make_event(), "/upload/input.csv")
-        modal.csv_data = SimpleNamespace(component=SimpleNamespace(values=[Mock()]))
+        modal.csv_data = SimpleNamespace(
+            component=SimpleNamespace(values=[Mock(), Mock()])
+        )
         interaction = make_interaction()
 
         with patch.object(
             submit_csv_modal,
             "ConvertAndUploadCSV",
             new_callable=AsyncMock,
-            side_effect=KnownError("Unable to parse data. Please try again."),
+            side_effect=[
+                DataConverted(
+                    None, None, None, None, None, ("/upload/first.csv",)
+                ),
+                KnownError("Unable to parse data. Please try again."),
+            ],
         ):
             await modal.on_submit(interaction)
 
         self.assertTrue(modal.conversion_failed)
+        self.assertEqual(
+            modal.converted_data.staged_source_files, ("/upload/first.csv",)
+        )
         interaction.followup.send.assert_awaited_once_with(
             "Could not process your CSV submission: "
             "Unable to parse data. Please try again. No event results were saved.",
@@ -190,7 +200,9 @@ class SubmissionModalErrorTests(unittest.IsolatedAsyncioTestCase):
     async def test_failed_modal_does_not_enter_review_or_save(self):
         modal = Mock()
         modal.conversion_failed = True
-        modal.converted_data = DataConverted(None, None, None, None, None)
+        modal.converted_data = DataConverted(
+            None, None, None, None, None, ("/upload/staged.csv",)
+        )
         modal.wait = AsyncMock(return_value=False)
         active_interaction = Mock()
         active_interaction.response.send_modal = AsyncMock()
@@ -201,6 +213,7 @@ class SubmissionModalErrorTests(unittest.IsolatedAsyncioTestCase):
             patch.object(
                 workflow, "SaveDataSubmission", new_callable=AsyncMock
             ) as save,
+            patch.object(workflow, "delete_file", return_value=True) as delete_file,
         ):
             await workflow.SubmitEventDataWorkflow(
                 Mock(),
@@ -217,6 +230,7 @@ class SubmissionModalErrorTests(unittest.IsolatedAsyncioTestCase):
 
         build_review.assert_not_called()
         save.assert_not_awaited()
+        delete_file.assert_called_once_with("/upload/staged.csv")
 
 
 if __name__ == "__main__":

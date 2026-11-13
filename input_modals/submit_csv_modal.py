@@ -25,8 +25,8 @@ class SubmitCSVDataModal(discord.ui.Modal, title="Submit Data"):
     async def on_submit(self, interaction: discord.Interaction):
         self.interaction = interaction
         await interaction.response.defer(ephemeral=True)
+        converted_csvs: list[DataConverted] = []
         try:
-            converted_csvs: list[DataConverted] = []
             upload_batch_id = uuid4().hex
             base_path = self.file_path.rsplit(".", 1)[0]
             for index, csv in enumerate(self.csv_data.component.values, start=1):
@@ -65,5 +65,15 @@ class SubmitCSVDataModal(discord.ui.Modal, title="Submit Data"):
                 )
             EnsureConvertedResults(self.converted_data)
         except Exception as error:
+            staged_source_files = tuple(
+                dict.fromkeys(
+                    path
+                    for csv in converted_csvs
+                    for path in csv.staged_source_files
+                )
+            )
+            self.converted_data = self.converted_data._replace(
+                staged_source_files=staged_source_files
+            )
             self.conversion_failed = True
             await ReportSubmissionFailure(interaction, error, "CSV")
