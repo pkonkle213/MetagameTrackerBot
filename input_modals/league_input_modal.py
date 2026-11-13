@@ -16,6 +16,7 @@ class LeagueInputModal(discord.ui.Modal, title="League Input"):
         league: League | None = None,
     ):
         super().__init__()
+        self.is_submitted = False
         self.bot = bot
         self.league = league
         self.store = store
@@ -121,7 +122,7 @@ class LeagueInputModal(discord.ui.Modal, title="League Input"):
             self.bot, output, interaction.guild_id, interaction.channel_id
         )
         await interaction.response.send_message(title, ephemeral=True)
-        self.submitted = True
+        self.is_submitted = True
 
     async def on_error(
         self, interaction: discord.Interaction, error: Exception

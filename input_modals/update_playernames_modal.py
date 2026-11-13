@@ -7,6 +7,7 @@ from services.update_player_names_service import UpdatePlayerNames
 class UpdatePlayerNamesModal(ui.Modal, title="Update Player Names"):
     def __init__(self, store: Store, game: Game, format: Format):
         super().__init__()
+        self.is_submitted = False
         self.store: Store = store
         self.game: Game = game
         self.format: Format = format
@@ -30,3 +31,4 @@ class UpdatePlayerNamesModal(ui.Modal, title="Update Player Names"):
         await UpdatePlayerNames(
             self.store, self.game, self.format, old_name, new_name
         )
+        self.is_submitted = True

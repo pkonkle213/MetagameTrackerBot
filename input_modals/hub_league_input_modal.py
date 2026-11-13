@@ -25,6 +25,7 @@ class HubLeagueInputModal(ui.Modal, title="League Input"):
         allowed_stores: list[Store] | None = None,
     ):
         super().__init__()
+        self.is_submitted = False
         self.bot = bot
         self.league = league
         self.hub = hub
@@ -147,7 +148,7 @@ class HubLeagueInputModal(ui.Modal, title="League Input"):
             self.bot, output, interaction.guild_id, interaction.channel_id
         )
         await interaction.response.send_message(title, ephemeral=True)
-        self.submitted = True
+        self.is_submitted = True
 
     async def on_error(self, interaction: Interaction, error: Exception) -> None:
         await Error(self.bot, interaction, error)

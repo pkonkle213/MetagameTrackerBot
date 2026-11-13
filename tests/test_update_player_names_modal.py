@@ -32,6 +32,7 @@ class UpdatePlayerNamesModalTests(unittest.IsolatedAsyncioTestCase):
         update_player_names.assert_awaited_once_with(
             store, game, format, "Old", "New"
         )
+        self.assertTrue(modal.is_submitted)
 
 
 if __name__ == "__main__":

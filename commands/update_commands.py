@@ -41,6 +41,12 @@ class UpdateCommands(commands.GroupCog, name="update"):
         await interaction.response.send_modal(modal)
         await modal.wait()
 
+        if not modal.is_submitted:
+            await interaction.followup.send(
+                "No player names were updated.", ephemeral=True
+            )
+            return
+
         await interaction.followup.send("Player names updated!", ephemeral=True)
 
     @app_commands.command(name="profile", description="Updates the hub/store profile")
