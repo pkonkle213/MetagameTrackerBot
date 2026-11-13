@@ -1,6 +1,7 @@
 from discord import Interaction
 from discord.ext import commands
 
+from application.archetype_submission import prepare_archetype_submission
 import settings
 from api_calls.moxfield_decklist import GetMoxfieldArchetype
 from custom_errors import KnownError
@@ -52,32 +53,20 @@ async def SubmitArchetype(
     is_submitter: bool,
 ) -> None:
     ValidateArchetypeContext(interaction)
-    await ValidateArchetypeSubmission(interaction, event, player_name, archetype)
+    async def validate_candidate(candidate: str) -> None:
+        await ValidateArchetypeSubmission(interaction, event, player_name, candidate)
 
-    submitted_archetype = archetype
-    archetypes_to_save: list[str] = []
-    moxfield_error = ""
-    if moxfield_link:
-        imported_archetype, moxfield_error, moxfield_success = await Moxfield(
-            moxfield_link, event, format, player_name
-        )
-        if moxfield_success:
-            if not imported_archetype:
-                raise KnownError("No archetype submitted. Please try again.")
-            await ValidateArchetypeSubmission(
-                interaction, event, player_name, imported_archetype
-            )
-            archetypes_to_save.append(imported_archetype)
-            if submitted_archetype:
-                archetypes_to_save.append(submitted_archetype)
+    async def import_deck(link: str) -> tuple[str, str, bool]:
+        return await Moxfield(link, event, format, player_name)
 
-    if not archetypes_to_save and submitted_archetype:
-        archetypes_to_save.append(submitted_archetype)
+    prepared = await prepare_archetype_submission(
+        archetype=archetype,
+        moxfield_link=moxfield_link,
+        validate_candidate=validate_candidate,
+        import_deck=import_deck,
+    )
 
-    if not archetypes_to_save:
-        raise KnownError("No archetype submitted. Please try again." + moxfield_error)
-
-    for archetype_to_save in archetypes_to_save:
+    for archetype_to_save in prepared.archetypes:
         await SaveArchetypeSubmission(
             interaction, event, player_name, archetype_to_save, is_submitter
         )
@@ -88,10 +77,10 @@ async def SubmitArchetype(
         event,
         [
             PlayerArchetype(player_name, archetype_to_save)
-            for archetype_to_save in archetypes_to_save
+            for archetype_to_save in prepared.archetypes
         ],
         store,
-        moxfield_error,
+        prepared.moxfield_error,
     )
 
 

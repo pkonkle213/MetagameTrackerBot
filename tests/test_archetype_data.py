@@ -57,7 +57,7 @@ class BulkAddArchetypesTests(unittest.IsolatedAsyncioTestCase):
         )
 
         with patch(
-            "data.archetype_data.AsyncConnection.connect",
+            "infrastructure.database.AsyncConnection.connect",
             new=AsyncMock(return_value=connection),
         ):
             inserted = await BulkAddArchetypes(
@@ -98,7 +98,7 @@ class GetOpponentArchetypesTests(unittest.IsolatedAsyncioTestCase):
         connection.fake_cursor.rows = expected
 
         with patch(
-            "data.archetype_data.AsyncConnection.connect",
+            "infrastructure.database.AsyncConnection.connect",
             new=AsyncMock(return_value=connection),
         ):
             result = await GetOpponentArchetypes(

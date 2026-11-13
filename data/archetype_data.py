@@ -1,16 +1,15 @@
 from datetime import date
 from typing import NamedTuple
 
-from psycopg import AsyncConnection
 from psycopg.rows import class_row, scalar_row
 
-from settings import DATABASE_URL
+from infrastructure.database import database_connection
 from tuple_conversions import Event, PlayerArchetype
 
 
 async def PlayerInEvent(event: Event, player_name: str) -> bool:
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor(row_factory=scalar_row) as cur,
     ):
         command = """
@@ -53,7 +52,7 @@ async def BulkAddArchetypes(
     ]
 
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor() as cur,
     ):
         command = """
@@ -102,7 +101,7 @@ async def GetOpponentArchetypes(
     event_id: int, user_id: int, discord_id: int
 ) -> list[OpponentArchetype]:
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor(row_factory=class_row(OpponentArchetype)) as cur,
     ):
         command = """
@@ -135,7 +134,7 @@ async def GetUnknownArchetypes(
     discord_id: int, game_id: int, format_id: int, start_date: date, end_date: date
 ) -> list[UnknownArchetypes]:
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor(row_factory=class_row(UnknownArchetypes)) as cur,
     ):
         command = """
