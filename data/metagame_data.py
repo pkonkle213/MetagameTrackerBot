@@ -9,8 +9,8 @@ async def GetHubLeagueMetagame(league: League) -> list[MetagameResult]:
     metagame = """
     SELECT
         COALESCE(ua.archetype_played, 'Unknown') AS archetype_played,
-        sum(fs.wins) / (sum(fs.wins) + sum(fs.losses) + sum(fs.draws)) AS win_percent,
-        COUNT(*) / SUM(count(*)) OVER () AS metagame_percent
+        1.0 * sum(fs.wins) / (sum(fs.wins) + sum(fs.losses) + sum(fs.draws)) AS win_percent,
+        COUNT(*) * 1.0 / SUM(count(*)) OVER () AS metagame_percent
     FROM
         full_standings fs
         INNER JOIN events_view e ON e.id = fs.event_id
@@ -29,8 +29,8 @@ async def GetStoreLeagueMetagame(league: League) -> list[MetagameResult]:
     metagame = """
     SELECT
         COALESCE(ua.archetype_played, 'Unknown') AS archetype_played,
-        sum(fp.wins) / (sum(fp.wins) + sum(fp.losses) + sum(fp.draws)) AS win_percent,
-        COUNT(*) / SUM(count(*)) OVER () AS metagame_Percent
+        1.0 * sum(fp.wins) / (sum(fp.wins) + sum(fp.losses) + sum(fp.draws)) AS win_percent,
+        COUNT(*) * 1.0 / SUM(count(*)) OVER () AS metagame_Percent
     FROM
         full_standings fp
         LEFT JOIN unique_archetypes ua ON fp.event_id = ua.event_id

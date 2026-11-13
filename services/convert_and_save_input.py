@@ -48,7 +48,10 @@ async def ConvertAndUploadMeleeTournament(
     tournament_data = await GetMeleeTournamentData(melee_tournament_id, store)
     json_data = tournament_data.pairings
 
-    data, errors, _, _, archetypes = MeleeJsonPairings(json_data)
+    conversion = MeleeJsonPairings(json_data)
+    data = conversion.pairings
+    errors = conversion.errors
+    archetypes = conversion.archetypes
     event_name = None
     event_date = None
     custom_event_id = event.custom_event_id

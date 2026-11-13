@@ -5,6 +5,7 @@ from unittest.mock import AsyncMock, Mock, patch
 
 from commands.submit_commands import SubmitDataAndArchetypes as SubmitDataChecker
 from custom_errors import KnownError
+from incoming_message_conversions.melee import MeleePairingsResult
 from services import convert_and_save_input as convert_input
 from services import submit_data_workflow as workflow
 from services.submit_data_services import BuildReviewOutput
@@ -671,7 +672,7 @@ class UploadedSourceTrackingTests(unittest.IsolatedAsyncioTestCase):
             ),
             patch.object(
                 convert_input, "MeleeJsonPairings",
-                return_value=(PAIRINGS, [], 1, None, {}),
+                return_value=MeleePairingsResult(PAIRINGS, [], {}),
             ),
             patch.object(convert_input, "upload_json") as upload,
         ):
@@ -697,7 +698,7 @@ class UploadedSourceTrackingTests(unittest.IsolatedAsyncioTestCase):
             ),
             patch.object(
                 convert_input, "MeleeJsonPairings",
-                return_value=(PAIRINGS, [], 1, None, {}),
+                return_value=MeleePairingsResult(PAIRINGS, [], {}),
             ),
             patch.object(convert_input, "upload_json"),
         ):

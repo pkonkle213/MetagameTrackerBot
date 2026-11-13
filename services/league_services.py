@@ -175,12 +175,11 @@ async def CreateLeague(
     ):
         raise KnownError("Insufficient mapping to complete this command")
 
-    if objects.store:
-        # TODO: Fix, make await and other stuff
-        modal = LeagueInputModal(bot, objects.store, objects.game, objects.format)
-    if objects.hub and objects.format:
+    if objects.hub:
         modal = await HubLeagueInputModal.create(
             bot, objects.hub, objects.game, objects.format
         )
+    else:
+        modal = LeagueInputModal(bot, objects.store, objects.game, objects.format)
     await interaction.response.send_modal(modal)
     await modal.wait()

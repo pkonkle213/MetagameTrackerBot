@@ -77,7 +77,9 @@ class LeagueModalSubmissionTests(unittest.IsolatedAsyncioTestCase):
         set_field_value(modal, "date_range", "01/01/2026 - 12/31/2026")
         set_field_value(modal, "top_cut", "8")
         set_field_value(modal, "description", "")
-        set_field_value(modal, "associated_stores", SimpleNamespace(values=[]))
+        modal.associated_stores = SimpleNamespace(
+            component=SimpleNamespace(values=[])
+        )
 
         with (
             patch(

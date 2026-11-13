@@ -35,7 +35,6 @@ class ProfileUpdateResult:
     view: View | None = None
 
 
-# TODO: Revisit and fix this
 async def UpdateDetails(
     bot: commands.Bot, interaction: Interaction
 ) -> ProfileUpdateResult:

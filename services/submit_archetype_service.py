@@ -148,7 +148,7 @@ async def NotifyArchetypeSubmission(
     await interaction.followup.send(private_output, ephemeral=True)
     await MessageStoreFeed(bot, BuildMessage(interaction, event, archetypes), event)
 
-    public_output, full_event, updates_counted = await CheckEventPercentage(event)
+    public_output, full_event_messages, updates_counted = await CheckEventPercentage(event)
     if updates_counted:
         event = event._replace(last_update=event.last_update + updates_counted)
     format_map = await GetFormatMapByEvent(event)
@@ -159,12 +159,12 @@ async def NotifyArchetypeSubmission(
     if public_output:
         await MessageChannel(bot, public_output, event.discord_id, mapped_channel)
 
-    # TODO: This is broken and needs fixed (broke it by updating the table builder)
-    if full_event:
-        await MessageChannel(bot, full_event, interaction.guild_id, mapped_channel)
-        await MessageHubs(
-            bot, event, f"```{event.event_name} - " + full_event[3:]
-        )
+    if full_event_messages:
+        for message in full_event_messages:
+            await MessageChannel(bot, message, interaction.guild_id, mapped_channel)
+            await MessageHubs(
+                bot, event, f"```{event.event_name} - " + message[3:]
+            )
     return event
 
 
@@ -199,7 +199,7 @@ def BuildMessage(
 
 async def CheckEventPercentage(
     event: Event,
-) -> tuple[str | None, str | None, int]:
+) -> tuple[str | None, list[str] | None, int]:
     followup: str | None = None
     final: list[str] | None = None
     percent_reported = await GetEventReportedPercentage(event.id)
@@ -230,5 +230,4 @@ async def CheckEventPercentage(
             followup = f"Congratulations! {str_date}'s {event.event_name} is now fully reported! Thank you to all who reported their archetypes!"
             table = await OneEventDetails(event)
             final = BuildTableOutput(table.title, table.headers, table.data)
-    final_out = final[0] if final else None
-    return followup, final_out, updates_counted
+    return followup, final, updates_counted

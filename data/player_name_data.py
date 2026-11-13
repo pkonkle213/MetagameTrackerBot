@@ -61,11 +61,15 @@ async def GetArchetypeModalDetails(
             )
         SELECT
             n.player_name,
-            ARRAY_AGG(a.archetype_played) as archetypes
+            COALESCE(
+                ARRAY_AGG(a.archetype_played) FILTER (
+                    WHERE a.archetype_played IS NOT NULL
+                ),
+                ARRAY[]::TEXT[]
+            ) AS archetypes
         FROM
             name n
-            --TODO: Test a left join here
-            INNER JOIN archetypes a ON a.player_name = n.player_name
+            LEFT JOIN archetypes a ON a.player_name = n.player_name
         GROUP BY
             n.player_name
         """

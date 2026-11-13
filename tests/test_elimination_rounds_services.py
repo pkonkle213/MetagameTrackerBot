@@ -40,6 +40,17 @@ class EliminationRoundPresentationTests(unittest.TestCase):
     def test_empty_standings_return_empty_output(self):
         self.assertEqual(BuildEliminationStandingOutput([]), "")
 
+    def test_standing_sections_match_every_available_result_count(self):
+        for count in range(1, 9):
+            with self.subTest(count=count):
+                data = [(f"Player {place}", 3, 0, 0) for place in range(1, count + 1)]
+                output = BuildEliminationStandingOutput(data)
+
+                self.assertIn("Winner:\n  Player 1", output)
+                self.assertEqual("Runner Up:" in output, count >= 2)
+                self.assertEqual("Semifinalists:" in output, count >= 3)
+                self.assertEqual("Quarterfinalists:" in output, count >= 5)
+
     def test_pairing_outcomes_use_each_match_score_independently(self):
         data = [
             (6, "Finalist A", 2, "Finalist B", 1),

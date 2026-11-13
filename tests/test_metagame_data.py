@@ -123,6 +123,10 @@ class MetagameRepositoryTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertIn("hls.league_id = %s", hub_query)
         self.assertIn("e.league_id = %s", store_query)
+        self.assertIn("1.0 * sum(fs.wins)", hub_query)
+        self.assertIn("COUNT(*) * 1.0 /", hub_query)
+        self.assertIn("1.0 * sum(fp.wins)", store_query)
+        self.assertIn("COUNT(*) * 1.0 /", store_query)
         self.assertEqual(hub_parameters, [12])
         self.assertEqual(store_parameters, [12])
 

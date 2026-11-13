@@ -27,7 +27,6 @@ async def GetEliminationRoundData(event: Event) -> str:
     return output
 
 
-# TODO: Test this, as I'm not sure if the lines work like this.
 def BuildEliminationStandingOutput(data: list[EliminationStandings]) -> str:
     """Builds the output for the elimination rounds when the event is submitted via standings"""
     sections: list[str] = []

@@ -74,6 +74,20 @@ class PlayerNameRepositoryTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(result, PlayerDetails("", []))
 
+    async def test_archetype_modal_preserves_saved_name_without_archetypes(self):
+        details = PlayerDetails("Player", [])
+        result, cursor = await self.run_query(
+            GetArchetypeModalDetails,
+            99,
+            SimpleNamespace(id=1),
+            SimpleNamespace(id=2),
+            one=details,
+        )
+
+        self.assertEqual(result, details)
+        self.assertIn("LEFT JOIN archetypes a", cursor.command)
+        self.assertIn("ARRAY[]::TEXT[]", cursor.command)
+
     async def test_user_name_lookup_returns_name_and_empty_fallback(self):
         result, cursor = await self.run_query(GetUserName, 99, one=("Player",))
         self.assertEqual(result, "Player")

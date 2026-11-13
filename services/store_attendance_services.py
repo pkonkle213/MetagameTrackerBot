@@ -5,10 +5,10 @@ from services.command_error_service import KnownError
 from tuple_conversions import OutputToBuild, InteractionObjects
 
 
-# TODO: Why does this require a game?
 async def GetAttendance(
     objects: InteractionObjects | None, start_date: str, end_date: str
 ) -> OutputToBuild:
+    """Build attendance output for the mapped game and store or hub scope."""
     if (
         not objects
         or (not objects.store and not objects.hub)

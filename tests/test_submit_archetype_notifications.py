@@ -105,6 +105,50 @@ class CheckEventPercentageTests(unittest.IsolatedAsyncioTestCase):
         ):
             await service.CheckEventPercentage(event)
 
+    async def test_returns_every_chunk_for_a_completed_event(self):
+        event = Event(
+            1,
+            None,
+            None,
+            2,
+            date(2026, 11, 4),
+            1,
+            1,
+            1,
+            1,
+            "Weekly Event",
+            1,
+            5,
+            None,
+            True,
+        )
+        table = SimpleNamespace(title="Event Details", headers=["Player"], data=[["A"]])
+
+        with (
+            patch.object(
+                service,
+                "GetEventReportedPercentage",
+                new=AsyncMock(return_value=1.0),
+            ),
+            patch.object(service, "UpdateEvent", new=AsyncMock(return_value=1)),
+            patch.object(service, "OneEventDetails", new=AsyncMock(return_value=table)),
+            patch.object(
+                service,
+                "BuildTableOutput",
+                return_value=["```Event Details chunk 1```", "```Event Details chunk 2```"],
+            ),
+        ):
+            followup, full_event, updates_counted = (
+                await service.CheckEventPercentage(event)
+            )
+
+        self.assertIn("fully reported", followup)
+        self.assertEqual(
+            full_event,
+            ["```Event Details chunk 1```", "```Event Details chunk 2```"],
+        )
+        self.assertEqual(updates_counted, 3)
+
     def test_build_message_includes_every_submitted_archetype(self):
         interaction = SimpleNamespace(
             user=SimpleNamespace(display_name="Submitter", id=123),
@@ -182,6 +226,64 @@ class ArchetypeNotificationRoutingTests(unittest.IsolatedAsyncioTestCase):
             await service.MessageStoreFeed(bot, "message", event)
 
         send.assert_not_awaited()
+
+    async def test_completed_event_sends_every_table_chunk_to_store_and_hubs(self):
+        bot = object()
+        event = Event(
+            1,
+            None,
+            None,
+            2,
+            date(2026, 11, 4),
+            1,
+            1,
+            0,
+            1,
+            "Weekly Event",
+            1,
+            5,
+            None,
+            True,
+        )
+        interaction = SimpleNamespace(
+            followup=SimpleNamespace(send=AsyncMock()),
+            guild_id=123,
+        )
+        chunks = ["```Event Details chunk 1```", "```Event Details chunk 2```"]
+
+        with (
+            patch.object(service, "BuildMessage", return_value="submission"),
+            patch.object(service, "MessageStoreFeed", new=AsyncMock()),
+            patch.object(
+                service,
+                "CheckEventPercentage",
+                new=AsyncMock(return_value=(None, chunks, 0)),
+            ),
+            patch.object(
+                service,
+                "GetFormatMapByEvent",
+                new=AsyncMock(return_value=SimpleNamespace(channel_id=789)),
+            ),
+            patch.object(service, "MessageChannel", new=AsyncMock()) as send_channel,
+            patch.object(service, "MessageHubs", new=AsyncMock()) as send_hubs,
+        ):
+            await service.NotifyArchetypeSubmission(
+                bot, interaction, event, [], None, ""
+            )
+
+        self.assertEqual(send_channel.await_count, 2)
+        self.assertEqual(send_hubs.await_count, 2)
+        self.assertEqual(
+            [call.args[1] for call in send_channel.await_args_list],
+            chunks,
+        )
+        self.assertEqual(
+            [call.args[2] for call in send_hubs.await_args_list],
+            [
+                "```Weekly Event - Event Details chunk 1```",
+                "```Weekly Event - Event Details chunk 2```",
+            ],
+        )
 
 
 if __name__ == "__main__":

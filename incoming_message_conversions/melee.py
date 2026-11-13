@@ -1,20 +1,22 @@
+from dataclasses import dataclass
 from typing import Any
-from datetime import date, datetime
+
 from tuple_conversions import Pairing
 
 
-# TODO: This needs to return an object
+@dataclass(frozen=True)
+class MeleePairingsResult:
+    pairings: list[Pairing]
+    errors: list[str]
+    archetypes: dict[str, str | None]
+
+
 def MeleeJsonPairings(
     json_data: list[Any],
-) -> tuple[list[Pairing], list[str], int, date, dict[str, str]]:
+) -> MeleePairingsResult:
     data = []
     errors = []
     archetypes = {}
-
-    date_created = json_data[0]["DateCreated"]
-    date = datetime.fromisoformat(date_created)
-    # est = pytz.timezone('US/Eastern')
-    # event_date = date_string.astimezone(est).strftime('%m/%d/%Y')
 
     for match in json_data:
         round_number = match["RoundNumber"]
@@ -30,7 +32,7 @@ def MeleeJsonPairings(
         except Exception as e:
             errors.append(f"Unable to parse round {round_number}, due to {e}")
 
-    return data, errors, 0, date, archetypes
+    return MeleePairingsResult(data, errors, archetypes)
 
 
 def ByeMatch(match: dict) -> tuple[Pairing, dict[str, str | None]]:
