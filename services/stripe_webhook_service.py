@@ -127,6 +127,31 @@ def _build_payment_confirmation_message(
     )
 
 
+async def _apply_recorded_checkout_effects(
+    bot: discord.Client,
+    session: dict,
+    metadata: dict,
+    amount: Decimal | None,
+    tier: str,
+) -> None:
+    await _update_paid_access(metadata.get("tier"))
+
+    discord_user_id = metadata.get("discord_user_id")
+    if isinstance(discord_user_id, str) and discord_user_id.isdigit():
+        await _send_subscriber_thank_you(
+            bot,
+            discord_user_id,
+            metadata.get("discord_user_name", "Unknown"),
+            tier,
+            metadata.get("discord_guild_id"),
+        )
+
+    await _send_payment_confirmation_to_channel(
+        bot,
+        _build_payment_confirmation_message(session, metadata, amount),
+    )
+
+
 async def _handle_checkout_session_completed(
     event: dict,
     bot: discord.Client,
@@ -141,7 +166,6 @@ async def _handle_checkout_session_completed(
     metadata = session.get("metadata") or {}
     discord_user_id = metadata.get("discord_user_id")
     discord_guild_id = metadata.get("discord_guild_id")
-    discord_user_name = metadata.get("discord_user_name", "Unknown")
     tier = metadata.get("tier", "Unknown").title()
     billing_interval = metadata.get("billing_interval")
 
@@ -164,20 +188,12 @@ async def _handle_checkout_session_completed(
     )
 
     if inserted:
-        await _update_paid_access(metadata.get("tier"))
-
-        if isinstance(discord_user_id, str) and discord_user_id.isdigit():
-            await _send_subscriber_thank_you(
-                bot,
-                discord_user_id,
-                discord_user_name,
-                tier,
-                discord_guild_id,
-            )
-
-        await _send_payment_confirmation_to_channel(
+        await _apply_recorded_checkout_effects(
             bot,
-            _build_payment_confirmation_message(session, metadata, amount),
+            session,
+            metadata,
+            amount,
+            tier,
         )
 
     return web.Response(status=200, text="OK")
