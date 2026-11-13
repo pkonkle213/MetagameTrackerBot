@@ -1,14 +1,13 @@
 from custom_errors import KnownError
-from psycopg import AsyncConnection
-from settings import DATABASE_URL
 from datetime import date
 from psycopg.rows import class_row, scalar_row
+from infrastructure.database import database_connection
 from tuple_conversions import League, TopPlayers, PlayerStanding, LeaderboardRace
 
 
 async def GetLeague(league_id: int) -> League:
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor(row_factory=class_row(League)) as cur,
     ):
         command = """
@@ -28,7 +27,7 @@ async def GetActiveLeagues(
     discord_id: int, game_id: int, format_id: int
 ) -> list[League]:
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor(row_factory=class_row(League)) as cur,
     ):
         command = """
@@ -91,7 +90,7 @@ async def GetStorePlayerStanding(league: League, user_id: int) -> PlayerStanding
 
 async def GetPlayerStanding(results: str, user_id: int) -> PlayerStanding:
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor(row_factory=class_row(PlayerStanding)) as cur,
     ):
         command = f"""
@@ -153,7 +152,7 @@ async def GetPlayerStanding(results: str, user_id: int) -> PlayerStanding:
 
 async def GetLeaderboardTimeLapse(league: League) -> list[LeaderboardRace]:
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor(row_factory=class_row(LeaderboardRace)) as cur,
     ):
         command = """
@@ -177,7 +176,7 @@ async def GetLeaderboardTimeLapse(league: League) -> list[LeaderboardRace]:
 
 async def GetFullLeagueLeaderboard(league: League) -> list[TopPlayers]:
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor(row_factory=class_row(TopPlayers)) as cur,
     ):
         command = """
@@ -199,7 +198,7 @@ async def GetFullLeagueLeaderboard(league: League) -> list[TopPlayers]:
 
 async def GetHubFullLeagueLeaderboard(league: League) -> list[TopPlayers]:
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor(row_factory=class_row(TopPlayers)) as cur,
     ):
         command = """
@@ -289,7 +288,7 @@ async def GetHubFullLeagueLeaderboard(league: League) -> list[TopPlayers]:
 
 async def GetLeagues(discord_id: int, game_id: int, format_id: int) -> list[League]:
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor(row_factory=class_row(League)) as cur,
     ):
         command = """
@@ -335,7 +334,7 @@ async def UpdateLeague(
     user_id: int,
 ) -> int:
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor(row_factory=scalar_row) as cur,
     ):
         command = """
@@ -381,7 +380,7 @@ async def InsertLeague(
     user_id: int,
 ) -> int:
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor(row_factory=scalar_row) as cur,
     ):
         command = """

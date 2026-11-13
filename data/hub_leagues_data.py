@@ -1,14 +1,13 @@
-from psycopg import AsyncConnection
 from psycopg.rows import class_row
 
 from custom_errors import KnownError
-from settings import DATABASE_URL
+from infrastructure.database import database_connection
 from tuple_conversions import Format, Game, Hub, Store
 
 
 async def GetAllowedStores(hub: Hub, game: Game, format: Format) -> list[Store]:
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor(row_factory=class_row(Store)) as cur,
     ):
         command = """
@@ -43,7 +42,7 @@ async def GetAllowedStores(hub: Hub, game: Game, format: Format) -> list[Store]:
 
 async def UpdateAssociatedStores(league_id: int, selected_store_ids: list[int]) -> bool:
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor() as cur,
     ):
         delete_command = """

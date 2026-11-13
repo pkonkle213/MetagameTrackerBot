@@ -1,13 +1,12 @@
-from psycopg import AsyncConnection
-from psycopg.rows import class_row, scalar_row
+from psycopg.rows import class_row
 
-from settings import DATABASE_URL
+from infrastructure.database import database_connection
 from tuple_conversions import Format, Game
 
 
 async def AddFormatMap(discord_id: int, format_id: int, channel_id: int) -> bool:
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor() as cur,
     ):
         command = f"""
@@ -32,7 +31,7 @@ async def AddFormatMap(discord_id: int, format_id: int, channel_id: int) -> bool
 
 async def GetFormatsByGameId(game: Game) -> list[Format]:
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor(row_factory=class_row(Format)) as cur,
     ):
         command = """

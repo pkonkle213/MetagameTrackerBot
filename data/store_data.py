@@ -1,15 +1,14 @@
 from custom_errors import KnownError
 from discord import Interaction, Guild, Member
+from infrastructure.database import database_connection
 from psycopg.rows import class_row, scalar_row
-from settings import DATABASE_URL
-from psycopg import AsyncConnection
 from tuple_conversions import Store, Event, ChannelFormatMapping, Hub, Game, Format
 
 
 async def GetStoresWithOwners() -> list[Store]:
     """Gets every store and its owner from the stores view."""
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor(row_factory=class_row(Store)) as cur,
     ):
         command = """
@@ -36,7 +35,7 @@ async def UpdateHub(
     interaction: Interaction, discord_id: int, hub_name: str, hub_invite: str
 ) -> int:
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor(row_factory=scalar_row) as cur,
     ):
         discord_command = f"""
@@ -72,7 +71,7 @@ async def UpdateApprovedHubs(
     store: Store, game: Game | None, format: Format | None, hubs: list[int]
 ) -> bool:
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor(row_factory=scalar_row) as cur,
     ):
         delete_command = f"""
@@ -114,7 +113,7 @@ async def UpdateStore(
     melee_secret: str | None,
 ) -> int:
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor(row_factory=scalar_row) as cur,
     ):
         discord_command = f"""
@@ -158,7 +157,7 @@ async def UpdateStore(
 
 async def DeleteStore(discord_id: int) -> bool:
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor() as cur,
     ):
         command = f"""
@@ -174,7 +173,7 @@ async def DeleteStore(discord_id: int) -> bool:
 
 async def GetFormatMapByEvent(event: Event) -> ChannelFormatMapping:
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor(row_factory=class_row(ChannelFormatMapping)) as cur,
     ):
         command = f"""
@@ -200,7 +199,7 @@ async def AddDiscord(
     discord_id: int, discord_name: str, owner_id: int, owner_name: str
 ) -> int | None:
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor(row_factory=scalar_row) as cur,
     ):
         command = """
@@ -222,7 +221,7 @@ async def AddDiscord(
 
 async def AddStore(discord_id: int) -> int:
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor(row_factory=scalar_row) as cur,
     ):
         command = f"""
@@ -241,7 +240,7 @@ async def AddStore(discord_id: int) -> int:
 
 async def GetArchetypeFeed(discord_id: int, game_id: int) -> int:
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor(row_factory=scalar_row) as cur,
     ):
         command = """

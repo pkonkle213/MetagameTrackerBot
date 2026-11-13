@@ -1,9 +1,8 @@
-from psycopg.rows import class_row
 from typing import NamedTuple
-from custom_errors import KnownError
-from psycopg import AsyncConnection
-from settings import DATABASE_URL
-from tuple_conversions import Format, Game, Store
+
+from infrastructure.database import database_connection
+from psycopg.rows import class_row
+from tuple_conversions import Format, Game
 
 
 class PlayerDetails(NamedTuple):
@@ -16,7 +15,7 @@ async def GetArchetypeModalDetails(
 ) -> PlayerDetails:
     """Get's a player's name and their 10 top played archetypes"""
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor(row_factory=class_row(PlayerDetails)) as cur,
     ):
         command = """
@@ -82,7 +81,7 @@ async def GetArchetypeModalDetails(
 async def GetUserName(userId: int) -> str:
     """Gets the user's name from the database"""
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor() as cur,
     ):
         command = """

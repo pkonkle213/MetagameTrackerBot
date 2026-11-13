@@ -1,9 +1,9 @@
 from datetime import date
 
-from psycopg import AsyncConnection
 from psycopg.rows import TupleRow
 
-from settings import DATABASE_URL, DATAGUILDID
+from infrastructure.database import database_connection
+from settings import DATAGUILDID
 from tuple_conversions import Format, Game, Hub, Region, Store
 
 
@@ -16,7 +16,7 @@ async def GetStorePairingsHistory(
     end_date: date,
 ) -> list[TupleRow]:
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor() as cur,
     ):
         command = f"""
@@ -66,7 +66,7 @@ async def GetHubPairingsHistory(
     end_date: date,
 ) -> list[TupleRow]:
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor() as cur,
     ):
         command = f"""
@@ -127,7 +127,7 @@ async def GetHubStandingsHistory(
     end_date: date,
 ) -> list[TupleRow]:
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor() as cur,
     ):
         command = f"""
@@ -181,7 +181,7 @@ async def GetStoreStandingsHistory(
     end_date: date,
 ) -> list[TupleRow]:
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor() as cur,
     ):
         command = f"""

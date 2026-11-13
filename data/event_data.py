@@ -1,18 +1,16 @@
 from datetime import date
 from typing import NamedTuple
 
-from psycopg import AsyncConnection
 from psycopg.rows import class_row, scalar_row
 
 from custom_errors import KnownError
 from infrastructure.database import database_connection
-from settings import DATABASE_URL
 from tuple_conversions import Event, Format, Game, Hub, PlayerArchetype, Region, Store
 
 
 async def CompleteEvent(event_id: int) -> bool:
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor(row_factory=scalar_row) as cur,
     ):
         command = """
@@ -36,7 +34,7 @@ async def UpdateEventDetails(
     event_id: int, event_name: str, event_date: date, custom_event_id: int
 ) -> bool:
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor(row_factory=scalar_row) as cur,
     ):
         command = """
@@ -56,7 +54,7 @@ async def UpdateEventDetails(
 
 async def GetEvent(event_id: int) -> Event:
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor(row_factory=class_row(Event)) as cur,
     ):
         command = """
@@ -90,7 +88,7 @@ async def GetEvent(event_id: int) -> Event:
 
 async def CreateEvent(event: Event, user_id: int) -> int:
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor(row_factory=scalar_row) as cur,
     ):
         command = f"""
@@ -133,7 +131,7 @@ async def CreateEvent(event: Event, user_id: int) -> int:
 
 async def GetPlayersInEvent(event_id: int) -> list[PlayerArchetype]:
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor(row_factory=class_row(PlayerArchetype)) as cur,
     ):
         command = """
@@ -194,7 +192,7 @@ async def GetEventDetails(event_id: int) -> list[EventResult]:
 
 async def DeleteStandingsFromEvent(event_id: int) -> None:
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor() as cur,
     ):
         command = """
@@ -217,7 +215,7 @@ async def GetEvents(
 ) -> list[Event]:
     time_range = 4 if is_submitter else 2
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor(row_factory=class_row(Event)) as cur,
     ):
         command = f"""

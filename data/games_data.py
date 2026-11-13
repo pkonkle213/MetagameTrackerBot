@@ -1,14 +1,13 @@
-from psycopg import AsyncConnection
 from psycopg.rows import class_row, scalar_row
 
 from custom_errors import KnownError
-from settings import DATABASE_URL
+from infrastructure.database import database_connection
 from tuple_conversions import Game
 
 
 async def AddGameMap(discord_id: int, game_id: int, category_id: int) -> None:
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor(row_factory=scalar_row) as cur,
     ):
         command = f"""
@@ -34,7 +33,7 @@ async def AddGameMap(discord_id: int, game_id: int, category_id: int) -> None:
 
 async def GetAllGames() -> list[Game]:
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor(row_factory=class_row(Game)) as cur,
     ):
         command = """
