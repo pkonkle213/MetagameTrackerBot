@@ -1,13 +1,12 @@
 from psycopg.rows import scalar_row
 
-from custom_errors import KnownError
 from infrastructure.database import database_connection
 from tuple_conversions import Card, Format
 
 
 async def AddDeck(
     player_name: str, event_id: int, link: str | None = None
-) -> int:
+) -> int | None:
     async with (
         database_connection() as conn,
         conn.cursor(row_factory=scalar_row) as cur,
@@ -19,11 +18,7 @@ async def AddDeck(
             """
 
         await cur.execute(command, [event_id, player_name, link])
-        deck = await cur.fetchone()
-        if deck is None:
-            raise KnownError("Unable to add new deck")
-
-        return deck
+        return await cur.fetchone()
 
 
 async def AddCards(deck_id: int, cards: list[Card]) -> int:

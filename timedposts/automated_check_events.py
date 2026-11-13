@@ -52,6 +52,8 @@ async def EventCheck(bot: commands.Bot) -> None:
                         )
             elif not event.is_complete:
                 real_event = await GetEvent(event.event_id)
+                if real_event is None:
+                    raise KnownError(f"Cannot find event. ID: {event.event_id}")
                 table = await OneEventDetails(real_event)
                 output = BuildTableOutput(table.title, table.headers, table.data)
                 # Message the newly completed event's details

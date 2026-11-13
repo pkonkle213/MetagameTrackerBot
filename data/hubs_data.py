@@ -2,7 +2,6 @@ from typing import NamedTuple
 
 from psycopg.rows import class_row
 
-from custom_errors import KnownError
 from infrastructure.database import database_connection
 from tuple_conversions import Hub, Region
 
@@ -27,7 +26,7 @@ async def GetRegions() -> list[Region]:
         return rows
 
 
-async def GetHub(discord_id: int) -> Hub:
+async def GetHub(discord_id: int) -> Hub | None:
     async with (
         database_connection() as conn,
         conn.cursor(row_factory=class_row(Hub)) as cur,
@@ -42,11 +41,7 @@ async def GetHub(discord_id: int) -> Hub:
         """
 
         await cur.execute(command, [discord_id])
-
-        row = await cur.fetchone()
-        if not row:
-            raise KnownError("No hub found")
-        return row
+        return await cur.fetchone()
 
 
 class RegionMap(NamedTuple):
@@ -55,22 +50,20 @@ class RegionMap(NamedTuple):
     region_id: int
 
 
-async def AddRegionMap(hub: Hub, channel_id: int, region: Region) -> RegionMap:
+async def AddRegionMap(
+    hub: Hub, channel_id: int, region: Region
+) -> RegionMap | None:
     async with (
         database_connection() as conn,
         conn.cursor(row_factory=class_row(RegionMap)) as cur,
     ):
-        command = f"""
+        command = """
         INSERT INTO region_channel_maps (discord_id, channel_id, region_id)
-        VALUES ({hub.discord_id}, {channel_id}, {region.id})
+        VALUES (%s, %s, %s)
         ON CONFLICT (discord_id, channel_id) DO UPDATE
-        SET region_id = {region.id}
+        SET region_id = EXCLUDED.region_id
         RETURNING *
         """
 
-        await cur.execute(command)  # type: ignore[arg-type]
-        await conn.commit()
-        row = await cur.fetchone()
-        if not row:
-            raise KnownError("Failed to map region. Please try again later.")
-        return row
+        await cur.execute(command, [hub.discord_id, channel_id, region.id])
+        return await cur.fetchone()

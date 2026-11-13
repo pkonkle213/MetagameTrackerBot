@@ -2,7 +2,6 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
-from custom_errors import KnownError
 from data.hubs_data import AddRegionMap, GetHub, GetRegions, RegionMap
 
 
@@ -66,16 +65,16 @@ class HubsRepositoryTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result, rows)
         self.assertIn("ORDER BY", connection.fake_cursor.command)
 
-    async def test_hub_lookup_uses_discord_id_and_keeps_missing_error(self):
+    async def test_hub_lookup_uses_discord_id_and_returns_missing_row(self):
         hub = SimpleNamespace(discord_id=123)
         result, connection = await self.run_query(GetHub, 123, one=hub)
         self.assertEqual(result, hub)
         self.assertEqual(connection.fake_cursor.parameters, [123])
 
-        with self.assertRaisesRegex(KnownError, "No hub found"):
-            await self.run_query(GetHub, 123)
+        result, _ = await self.run_query(GetHub, 123)
+        self.assertIsNone(result)
 
-    async def test_region_map_commits_and_returns_mapping(self):
+    async def test_region_map_parameterizes_ids_and_returns_mapping(self):
         mapping = RegionMap(123, 456, 7)
         result, connection = await self.run_query(
             AddRegionMap,
@@ -86,17 +85,17 @@ class HubsRepositoryTests(unittest.IsolatedAsyncioTestCase):
         )
 
         self.assertEqual(result, mapping)
-        self.assertEqual(connection.commit_count, 1)
+        self.assertEqual(connection.fake_cursor.parameters, [123, 456, 7])
         self.assertIn("ON CONFLICT", connection.fake_cursor.command)
 
-    async def test_region_map_keeps_missing_result_error(self):
-        with self.assertRaisesRegex(KnownError, "Failed to map region"):
-            await self.run_query(
-                AddRegionMap,
-                SimpleNamespace(discord_id=123),
-                456,
-                SimpleNamespace(id=7),
-            )
+    async def test_region_map_returns_none_when_insert_returns_no_row(self):
+        result, _ = await self.run_query(
+            AddRegionMap,
+            SimpleNamespace(discord_id=123),
+            456,
+            SimpleNamespace(id=7),
+        )
+        self.assertIsNone(result)
 
 
 if __name__ == "__main__":

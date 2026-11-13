@@ -3,7 +3,6 @@ from datetime import date
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
-from custom_errors import KnownError
 from data.event_data import (
     CompleteEvent,
     CreateEvent,
@@ -89,14 +88,14 @@ class EventRepositoryTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(connection.commit_count, 1)
 
-    async def test_event_lookup_uses_id_and_keeps_missing_event_error(self):
+    async def test_event_lookup_uses_id_and_returns_missing_row(self):
         event = SimpleNamespace(id=81)
         result, connection = await self.run_query(GetEvent, 81, one=event)
         self.assertEqual(result, event)
         self.assertEqual(connection.fake_cursor.parameters, [81])
 
-        with self.assertRaisesRegex(KnownError, "Cannot find event"):
-            await self.run_query(GetEvent, 999)
+        result, _ = await self.run_query(GetEvent, 999)
+        self.assertIsNone(result)
 
     async def test_event_creation_preserves_event_type_and_returns_id(self):
         event = SimpleNamespace(
@@ -111,9 +110,24 @@ class EventRepositoryTests(unittest.IsolatedAsyncioTestCase):
         result, connection = await self.run_query(CreateEvent, event, 99, one=81)
 
         self.assertEqual(result, 81)
-        self.assertIn("'Friday Weekly'", connection.fake_cursor.command)
-        self.assertIn(", 3\n", connection.fake_cursor.command)
-        self.assertIn("NULL", connection.fake_cursor.command)
+        self.assertNotIn("Friday Weekly", connection.fake_cursor.command)
+        self.assertEqual(
+            connection.fake_cursor.parameters,
+            [
+                date(2026, 11, 13),
+                456,
+                1,
+                2,
+                "Friday Weekly",
+                3,
+                99,
+                None,
+                None,
+            ],
+        )
+
+        result, _ = await self.run_query(CreateEvent, event, 99)
+        self.assertIsNone(result)
 
     async def test_players_and_standings_delete_keep_event_filter_and_commit(self):
         rows = [object()]

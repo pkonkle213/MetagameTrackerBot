@@ -5,8 +5,12 @@ from datetime import date
 from discord_messages import MessageChannel
 from discord.ext import commands
 from tuple_conversions import League, Store, Game, Format, Hub, Region
-from services.league_input_modal_services import CreateLeagueInput, UpdateLeagueInput
-from data.hub_leagues_data import GetAllowedStores, UpdateAssociatedStores
+from services.league_input_modal_services import (
+    CreateLeagueInput,
+    GetAllowedStoresForLeague,
+    SaveAssociatedStores,
+    UpdateLeagueInput,
+)
 
 
 class HubLeagueInputModal(ui.Modal, title="League Input"):
@@ -92,7 +96,7 @@ class HubLeagueInputModal(ui.Modal, title="League Input"):
 
     @classmethod
     async def create(cls, bot, hub, game, format, league=None):
-        allowed_stores = await GetAllowedStores(hub, game, format)
+        allowed_stores = await GetAllowedStoresForLeague(hub, game, format)
         return cls(bot, hub, game, format, league, allowed_stores)
 
     async def on_submit(self, interaction: Interaction):
@@ -127,7 +131,7 @@ class HubLeagueInputModal(ui.Modal, title="League Input"):
         store_ids = [
             int(store_id) for store_id in self.associated_stores.component.values
         ]
-        await UpdateAssociatedStores(league.id, store_ids)
+        await SaveAssociatedStores(league.id, store_ids)
 
         title = "New league created!" if not self.league else "League updated!"
         output = f"""{title}

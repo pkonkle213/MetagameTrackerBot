@@ -93,6 +93,28 @@ class GetMoxfieldArchetypeTests(unittest.IsolatedAsyncioTestCase):
             "Player One", 5, "https://moxfield.com/decks/abc123"
         )
 
+    async def test_missing_deck_row_becomes_user_facing_error(self):
+        response = SimpleNamespace(
+            raise_for_status=lambda: None,
+            json=lambda: {"mainboard": {}, "sideboard": {}},
+        )
+        with (
+            patch.object(moxfield_decklist.requests, "get", return_value=response),
+            patch.object(
+                moxfield_decklist, "AddDeck", new=AsyncMock(return_value=None)
+            ),
+            patch.object(moxfield_decklist, "AddCards", new=AsyncMock()) as add_cards,
+        ):
+            with self.assertRaisesRegex(KnownError, "Unable to add new deck"):
+                await moxfield_decklist.GetMoxfieldArchetype(
+                    "abc123",
+                    SimpleNamespace(id=5),
+                    SimpleNamespace(format_name="Standard"),
+                    "Player One",
+                )
+
+        add_cards.assert_not_awaited()
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -152,8 +152,8 @@ async def MapCategoriesAndChannels(guild: Guild) -> tuple[list[str], bool]:
             game = MatchGame(category.name, games)
             if game:
                 result = await AddGameMap(guild.id, game.id, category.id)
-                mapping = True
                 if result:
+                    mapping = True
                     output.append(
                         f"Game: {game.game_name.title()}, Category: {category.name} ({category.id})"
                     )
@@ -165,6 +165,7 @@ async def MapCategoriesAndChannels(guild: Guild) -> tuple[list[str], bool]:
                         if format:
                             result = await AddFormatMap(guild.id, format.id, channel.id)
                             if result:
+                                mapping = True
                                 output.append(
                                     f"Format: {format.format_name.title()}, Channel: {channel.name} ({channel.id})"
                                 )

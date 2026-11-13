@@ -2,7 +2,6 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
-from custom_errors import KnownError
 from data.add_decklist_data import (
     AddCards,
     AddDeck,
@@ -65,7 +64,7 @@ class AddDecklistRepositoryTests(unittest.IsolatedAsyncioTestCase):
         connect.assert_awaited_once()
         return result, connection
 
-    async def test_add_deck_keeps_parameterized_insert_and_missing_row_error(self):
+    async def test_add_deck_keeps_parameterized_insert_and_returns_missing_row(self):
         result, connection = await self.run_query(
             AddDeck, "Player", 81, "https://moxfield.com/decks/example", one=12
         )
@@ -75,8 +74,8 @@ class AddDecklistRepositoryTests(unittest.IsolatedAsyncioTestCase):
             [81, "Player", "https://moxfield.com/decks/example"],
         )
 
-        with self.assertRaisesRegex(KnownError, "Unable to add new deck"):
-            await self.run_query(AddDeck, "Player", 81)
+        result, _ = await self.run_query(AddDeck, "Player", 81)
+        self.assertIsNone(result)
 
     async def test_add_cards_bulk_inserts_and_commits(self):
         cards = [

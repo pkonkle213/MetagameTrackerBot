@@ -3,6 +3,7 @@ from datetime import date
 from unittest.mock import AsyncMock
 
 from application.event_data_submission import persist_event_if_new
+from custom_errors import KnownError
 from tuple_conversions import Event
 
 
@@ -53,6 +54,15 @@ class EventDataSubmissionApplicationTests(unittest.IsolatedAsyncioTestCase):
 
         create_event.assert_not_awaited()
         self.assertIs(persisted, event)
+
+    async def test_missing_insert_result_becomes_user_facing_error(self):
+        with self.assertRaisesRegex(KnownError, "Unable to create event"):
+            await persist_event_if_new(
+                self.make_event(),
+                is_new_event=True,
+                submitter_id=88,
+                create_event=AsyncMock(return_value=None),
+            )
 
 
 if __name__ == "__main__":

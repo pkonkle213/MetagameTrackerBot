@@ -3,7 +3,6 @@ from typing import NamedTuple
 
 from psycopg.rows import class_row, scalar_row
 
-from custom_errors import KnownError
 from infrastructure.database import database_connection
 from tuple_conversions import Event, Format, Game, Hub, PlayerArchetype, Region, Store
 
@@ -52,7 +51,7 @@ async def UpdateEventDetails(
         return row is not None
 
 
-async def GetEvent(event_id: int) -> Event:
+async def GetEvent(event_id: int) -> Event | None:
     async with (
         database_connection() as conn,
         conn.cursor(row_factory=class_row(Event)) as cur,
@@ -80,18 +79,16 @@ async def GetEvent(event_id: int) -> Event:
         """
 
         await cur.execute(command, [event_id])
-        row = await cur.fetchone()
-        if not row:
-            raise KnownError(f"Cannot find event. ID: {event_id}")
-        return row
+        return await cur.fetchone()
 
 
-async def CreateEvent(event: Event, user_id: int) -> int:
+async def CreateEvent(event: Event, user_id: int) -> int | None:
+    event_type_id = int(event.event_type_id)
     async with (
         database_connection() as conn,
         conn.cursor(row_factory=scalar_row) as cur,
     ):
-        command = f"""
+        command = """
         INSERT INTO Events
         (event_date
         , discord_id
@@ -106,27 +103,36 @@ async def CreateEvent(event: Event, user_id: int) -> int:
         , custom_event_id
         )
         VALUES
-        ('{event.event_date}'
-        , {event.discord_id}
-        , {event.game_id}
-        , {event.format_id}
+        (%s
+        , %s
+        , %s
+        , %s
         , 0
-        , '{event.event_name}'
-        , {event.event_type_id if int(event.event_type_id) > 0 else 3}
+        , %s
+        , %s
         , CURRENT_TIMESTAMP AT TIME ZONE 'America/New_York'
-        , {user_id}
-        , {-int(event.event_type_id) if int(event.event_type_id) < 0 else "NULL"}
-        , {event.custom_event_id if event.custom_event_id else "NULL"}
+        , %s
+        , %s
+        , %s
         )
         RETURNING id
         """
 
-        await cur.execute(command)  # type: ignore[arg-type]
-        event_id = await cur.fetchone()
-
-        if not event_id:
-            raise KnownError("Unable to create event")
-        return event_id
+        await cur.execute(
+            command,
+            [
+                event.event_date,
+                event.discord_id,
+                event.game_id,
+                event.format_id,
+                event.event_name,
+                event_type_id if event_type_id > 0 else 3,
+                user_id,
+                -event_type_id if event_type_id < 0 else None,
+                event.custom_event_id or None,
+            ],
+        )
+        return await cur.fetchone()
 
 
 async def GetPlayersInEvent(event_id: int) -> list[PlayerArchetype]:

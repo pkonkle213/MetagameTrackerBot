@@ -52,6 +52,8 @@ async def GetMoxfieldArchetype(
   # Save the decklist in the db
   # 1) Make a new deck
   deck_id = await AddDeck(player_name, event.id, canonical_link)
+  if deck_id is None:
+    raise KnownError("Unable to add new deck")
   
   # Loop through cards and make decklist of card qty, name, and check if legal
   for board_name in ["mainboard", "sideboard"]:

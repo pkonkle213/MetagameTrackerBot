@@ -2,9 +2,10 @@
 
 from collections.abc import Awaitable, Callable
 
+from custom_errors import KnownError
 from tuple_conversions import Event
 
-CreateEvent = Callable[[Event, int], Awaitable[int]]
+CreateEvent = Callable[[Event, int], Awaitable[int | None]]
 
 
 async def persist_event_if_new(
@@ -19,4 +20,6 @@ async def persist_event_if_new(
         return event
 
     event_id = await create_event(event, submitter_id)
+    if event_id is None:
+        raise KnownError("Unable to create event")
     return event._replace(id=event_id)

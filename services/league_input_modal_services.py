@@ -2,7 +2,8 @@ from tuple_conversions import League
 from services.date_functions import ConvertToDate
 from services.command_error_service import KnownError
 from data.league_data import UpdateLeague, InsertLeague, GetLeague
-from tuple_conversions import Store, Game, Format
+from data.hub_leagues_data import GetAllowedStores, UpdateAssociatedStores
+from tuple_conversions import Store, Game, Format, Hub
 from datetime import date
 
 
@@ -22,6 +23,20 @@ def ValidateLeagueInput(
         raise KnownError("Start date must be before end date")
 
     return date_start, date_end, top_cut_num
+
+
+async def GetAllowedStoresForLeague(
+    hub: Hub, game: Game, format: Format
+) -> list[Store]:
+    stores = await GetAllowedStores(hub, game, format)
+    if not stores:
+        raise KnownError("No supported stores found")
+    return stores
+
+
+async def SaveAssociatedStores(league_id: int, store_ids: list[int]) -> None:
+    if not await UpdateAssociatedStores(league_id, store_ids):
+        raise KnownError("Unable to update associated stores")
 
 
 async def CreateLeagueInput(

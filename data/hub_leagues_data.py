@@ -1,6 +1,5 @@
 from psycopg.rows import class_row
 
-from custom_errors import KnownError
 from infrastructure.database import database_connection
 from tuple_conversions import Format, Game, Hub, Store
 
@@ -32,19 +31,11 @@ async def GetAllowedStores(hub: Hub, game: Game, format: Format) -> list[Store]:
         """
 
         await cur.execute(command, [hub.discord_id, game.id, format.id])
-        await conn.commit()
-
-        rows = await cur.fetchall()
-        if len(rows) == 0:
-            raise KnownError("No supported stores found")
-        return rows
+        return await cur.fetchall()
 
 
 async def UpdateAssociatedStores(league_id: int, selected_store_ids: list[int]) -> bool:
-    async with (
-        database_connection() as conn,
-        conn.cursor() as cur,
-    ):
+    async with database_connection() as conn:
         delete_command = """
         DELETE FROM hub_league_stores
         WHERE league_id = %s
@@ -58,11 +49,10 @@ async def UpdateAssociatedStores(league_id: int, selected_store_ids: list[int]) 
         """
 
         try:
-            await cur.execute(delete_command, [league_id])
-            await conn.commit()
-
-            await cur.execute(add_command, [league_id, selected_store_ids])
-            await conn.commit()
+            async with conn.transaction():
+                async with conn.cursor() as cur:
+                    await cur.execute(delete_command, [league_id])
+                    await cur.execute(add_command, [league_id, selected_store_ids])
             return True
         except Exception as e:
             print("Error:", e)
