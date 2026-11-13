@@ -1,27 +1,32 @@
-from pathlib import Path
+"""Discord application-command synchronization."""
+
+import logging
 
 import discord
 from discord.ext import commands
-from custom_errors import KnownError
-from discord_messages import MessageUser
-import settings
-from data.store_data import DeleteStore
 
-async def SyncCommands(bot: commands.Bot, commands_directory: Path):
-  try: 
-    for file in commands_directory.glob("*.py"):
-      if file.name != "__init__.py":
-        await bot.load_extension(f'commands.{file.name[:-3]}')
-    try:
-      sync_my_bot = await bot.tree.sync(guild=discord.Object(id=settings.BOTGUILDID))
-      print(f'Synced {len(sync_my_bot)} command(s) to guild My Bot -> {settings.BOTGUILDID}')
-    except Exception as error:
-      print(f'Unable to sync commands to the bot guild:\n{error}')
-    try:
-      sync_global = await bot.tree.sync()
-      print(f'Synced {len(sync_global)} commands globally')
-    except Exception as error:
-      print(f'Unable to sync commands globally:\n{error}')
+logger = logging.getLogger(__name__)
 
-  except Exception as error:
-    print(f'Error syncing commands:\n{error}')
+
+async def sync_commands(bot: commands.Bot, development_guild_id: int) -> None:
+    """Sync guild-scoped commands and global commands independently."""
+    try:
+        guild_commands = await bot.tree.sync(
+            guild=discord.Object(id=development_guild_id)
+        )
+        logger.info(
+            "Synced %d command(s) to development guild %s",
+            len(guild_commands),
+            development_guild_id,
+        )
+    except Exception:
+        logger.exception(
+            "Unable to sync commands to development guild %s",
+            development_guild_id,
+        )
+
+    try:
+        global_commands = await bot.tree.sync()
+        logger.info("Synced %d global command(s)", len(global_commands))
+    except Exception:
+        logger.exception("Unable to sync global commands")
