@@ -1,7 +1,10 @@
-from tuple_conversions import InteractionObjects
+import csv
+from io import BytesIO, StringIO
 from typing import Any
+
 from discord import File, Interaction
-from io import BytesIO
+
+from tuple_conversions import InteractionObjects
 from services.date_functions import BuildDateRange
 from data.download_data import (
     GetStoreStandingData,
@@ -32,7 +35,16 @@ async def GetStoreData(
         objects.store, objects.game, objects.format, date_start, date_end
     )
     if len(participant_data) != 0:
-        header = "GAME,FORMAT,DATE,PLAYER_NAME,ARCHETYPE_PLAYED,WINS,LOSSES,DRAWS"
+        header = [
+            "GAME",
+            "FORMAT",
+            "DATE",
+            "PLAYER_NAME",
+            "ARCHETYPE_PLAYED",
+            "WINS",
+            "LOSSES",
+            "DRAWS",
+        ]
         files.append(
             ConvertRowsToFile(participant_data, "MyStoreParticipantData", header)
         )
@@ -42,7 +54,17 @@ async def GetStoreData(
         objects.store, objects.game, objects.format, date_start, date_end
     )
     if len(round_data) != 0:
-        header = "GAME,FORMAT,DATE,ROUND,PLAYER_NAME,ARCHETYPE_PLAYED,OPPONENT_NAME,OPPONENT_ARCHETYPE,RESULT"
+        header = [
+            "GAME",
+            "FORMAT",
+            "DATE",
+            "ROUND",
+            "PLAYER_NAME",
+            "ARCHETYPE_PLAYED",
+            "OPPONENT_NAME",
+            "OPPONENT_ARCHETYPE",
+            "RESULT",
+        ]
         files.append(ConvertRowsToFile(round_data, "MyStoreRoundByRoundData", header))
         message += " Round by round data is attached."
 
@@ -72,34 +94,41 @@ async def GetPlayerData(
         objects.store, objects.game, objects.format, date_start, date_end, user_id
     )
     if len(participant_data) != 0:
-        header = "GAME,FORMAT,DATE,ARCHETYPE_PLAYED,WINS,LOSSES,DRAWS"
+        header = [
+            "GAME",
+            "FORMAT",
+            "DATE",
+            "ARCHETYPE_PLAYED",
+            "WINS",
+            "LOSSES",
+            "DRAWS",
+        ]
         files.append(ConvertRowsToFile(participant_data, "MyEventResultsData", header))
 
     round_data = await GetPlayerPairingData(
         objects.store, objects.game, objects.format, date_start, date_end, user_id
     )
     if len(round_data) != 0:
-        header = "GAME,FORMAT,DATE,ROUND,ARCHETYPE_PLAYED,OPPONENT_ARCHETYPE,RESULT"
+        header = [
+            "GAME",
+            "FORMAT",
+            "DATE",
+            "ROUND",
+            "ARCHETYPE_PLAYED",
+            "OPPONENT_ARCHETYPE",
+            "RESULT",
+        ]
         files.append(ConvertRowsToFile(round_data, "MyRoundByRoundData", header))
 
     return message, files
 
 
-def ConvertRowsToFile(data: list[Any], filename: str, header: str):
-    data_list: list[str] = []
-    data_list.append(header + "\n")
-    for row in data:
-        max = len(row)
-        row_string = ""
-        for i in range(max):
-            row_string += f"{row[i]}"
-            if i != max - 1:
-                row_string += ","
-            else:
-                row_string += "\n"
-
-        data_list.append(row_string)
-
-    as_bytes = map(str.encode, data_list)
-    content = b"".join(as_bytes)
+def ConvertRowsToFile(
+    data: list[Any], filename: str, header: list[str]
+) -> File:
+    output = StringIO(newline="")
+    writer = csv.writer(output, lineterminator="\n")
+    writer.writerow(header)
+    writer.writerows(data)
+    content = output.getvalue().encode("utf-8")
     return File(BytesIO(content), filename=f"{filename}.csv")

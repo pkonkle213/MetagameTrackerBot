@@ -81,8 +81,6 @@ class MetagameCommand(commands.Cog):
         elif objects.hub:
             data = await FormatLockedMetagame(
                 objects.hub,
-                objects.game,
-                objects.format,
                 objects.region,
                 date_start,
                 date_end,

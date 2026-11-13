@@ -57,18 +57,17 @@ async def RegionLockedMetagame(
     WHERE
         e.event_date BETWEEN %s AND %s
         AND hv.discord_id = %s
+        AND e.game_id = %s
         AND fcm.format_id = %s
     """
 
     return await GetTheMetagame(
-        criteria, [start_date, end_date, hub.discord_id, format.id]
+        criteria, [start_date, end_date, hub.discord_id, game.id, format.id]
     )
 
 
 async def FormatLockedMetagame(
     hub: Hub,
-    game: Game,
-    format: Format,
     region: Region | None,
     start_date: date,
     end_date: date,
