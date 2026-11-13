@@ -31,7 +31,7 @@ class SubmitCSVDataModal(discord.ui.Modal, title="Submit Data"):
             base_path = self.file_path.rsplit(".", 1)[0]
             for index, csv in enumerate(self.csv_data.component.values, start=1):
                 upload_path = f"{base_path}_{upload_batch_id}_{index}.csv"
-                converted = await ConvertAndUploadCSV(self.event, upload_path, csv)
+                converted = await ConvertAndUploadCSV(upload_path, csv)
                 converted_csvs.append(converted)
 
             standings_files = [

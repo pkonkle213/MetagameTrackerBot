@@ -1,6 +1,7 @@
 from tuple_conversions import MTBRoles
 from discord import Interaction, app_commands
 from discord.ext import commands
+from custom_errors import KnownError
 
 from checks import IsStore, IsPaidStore, isMTSubmitter, HasRequiredRoles
 from services.command_error_service import Error
@@ -20,7 +21,7 @@ class UpdateCommands(commands.GroupCog, name="update"):
     async def UpdateArchetypes(self, interaction: Interaction):
         objects = interaction.extras.get("db_object")
         if not objects or not objects.store or not objects.game or not objects.format:
-            raise Exception("No store, game, or format found.")
+            raise KnownError("No store, game, or format found.")
         modal = UpdateArchetypeModal(
             self.bot, objects.store, objects.game, objects.format
         )
@@ -34,7 +35,7 @@ class UpdateCommands(commands.GroupCog, name="update"):
     async def UpdatePlayerNames(self, interaction: Interaction):
         objects = interaction.extras.get("db_object")
         if not objects or not objects.store or not objects.game or not objects.format:
-            raise Exception("No store, game, or format found.")
+            raise KnownError("No store, game, or format found.")
 
         modal = UpdatePlayerNamesModal(objects.store, objects.game, objects.format)
         await interaction.response.send_modal(modal)

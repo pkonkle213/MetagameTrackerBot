@@ -1,5 +1,6 @@
 import discord
 
+from custom_errors import KnownError
 from services.date_functions import ConvertToDate, GetToday
 from tuple_conversions import Event, EventType, Format, Game, Store, DataInputEnum
 
@@ -142,7 +143,7 @@ def SetEventInfo(
         for prev_event in previous_events:
             if prev_event[0] == continued_event_id:
                 return prev_event
-    raise Exception("Cannot find matching event nor create a new one")
+    raise KnownError("Cannot find matching event nor create a new one")
 
 
 def SetEventTypes(event_types: list[EventType]) -> list[discord.SelectOption]:

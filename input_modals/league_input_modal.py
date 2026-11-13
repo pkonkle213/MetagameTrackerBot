@@ -3,6 +3,7 @@ from discord_messages import MessageChannel
 from discord.ext import commands
 from tuple_conversions import League, Store, Game, Format, Hub
 from services.league_input_modal_services import CreateLeagueInput, UpdateLeagueInput
+from services.command_error_service import Error
 
 
 class LeagueInputModal(discord.ui.Modal, title="League Input"):
@@ -125,9 +126,7 @@ class LeagueInputModal(discord.ui.Modal, title="League Input"):
     async def on_error(
         self, interaction: discord.Interaction, error: Exception
     ) -> None:
-        await interaction.followup.send(
-            f"Something went wrong: {error}", ephemeral=True
-        )
+        await Error(self.bot, interaction, error)
         self.is_submitted = False
 
     async def on_timeout(self) -> None:

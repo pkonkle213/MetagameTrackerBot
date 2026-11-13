@@ -42,8 +42,10 @@ async def GetMoxfieldArchetype(
   try:
     response = requests.get(api_url, headers=headers)
     response.raise_for_status()
-  except requests.exceptions.HTTPError as e:
-    raise KnownError(f"Error fetching decklist: {e}")
+  except requests.exceptions.HTTPError as error:
+    raise KnownError(
+      "Unable to fetch the decklist from Moxfield. Check the link and try again."
+    ) from error
 
   
   deck_data = response.json()

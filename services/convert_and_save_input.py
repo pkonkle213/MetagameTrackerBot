@@ -48,7 +48,7 @@ async def ConvertAndUploadMeleeTournament(
     tournament_data = await GetMeleeTournamentData(melee_tournament_id, store)
     json_data = tournament_data.pairings
 
-    data, errors, round_number, date, archetypes = MeleeJsonPairings(json_data)
+    data, errors, _, _, archetypes = MeleeJsonPairings(json_data)
     event_name = None
     event_date = None
     custom_event_id = event.custom_event_id
@@ -92,7 +92,7 @@ async def ConvertAndUploadMeleeTournament(
 
 
 async def ConvertAndUploadCSV(
-    event: Event, file_path: str, csv_file: Attachment
+    file_path: str, csv_file: Attachment
 ) -> DataConverted:
     """Takes in a CSV file and converts it to a list of Pairing or Standing objects"""
     csv_data = await csv_file.read()
@@ -129,8 +129,6 @@ async def ConvertAndUploadCSV(
         custom_event_id,
         staged_source_files,
     )
-
-    return event
 
 
 def ConvertAndUploadMessage(

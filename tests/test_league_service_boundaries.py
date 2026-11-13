@@ -4,6 +4,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 from custom_errors import KnownError
+from input_modals.league_selector import GetLeague as GetSelectedLeague
 from services import league_input_modal_services as input_services
 from services import league_services
 
@@ -90,6 +91,37 @@ class LeagueServiceBoundaryTests(unittest.IsolatedAsyncioTestCase):
             self.assertRaisesRegex(KnownError, "No leagues found"),
         ):
             await league_services.SelectLeague(None, None, objects)
+
+    async def test_select_reports_modal_timeout(self):
+        objects = SimpleNamespace(
+            hub=SimpleNamespace(discord_id=1),
+            store=None,
+            game=SimpleNamespace(id=2),
+            format=SimpleNamespace(id=3),
+        )
+        interaction = SimpleNamespace(
+            response=SimpleNamespace(send_modal=AsyncMock())
+        )
+        modal = SimpleNamespace(
+            wait=AsyncMock(return_value=True),
+            is_submitted=False,
+            league=None,
+        )
+
+        with (
+            patch.object(
+                league_services, "GetLeagues", new=AsyncMock(return_value=[object()])
+            ),
+            patch.object(league_services, "LeagueSelector", return_value=modal),
+            self.assertRaisesRegex(KnownError, "League selection was not completed"),
+        ):
+            await league_services.SelectLeague(None, interaction, objects)
+
+        interaction.response.send_modal.assert_awaited_once_with(modal)
+
+    def test_selector_rejects_unknown_league_id_with_known_error(self):
+        with self.assertRaisesRegex(KnownError, "No league found"):
+            GetSelectedLeague(2, [SimpleNamespace(id=1)])
 
     async def test_missing_player_standing_becomes_service_error(self):
         with (

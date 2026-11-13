@@ -20,6 +20,7 @@ for key, value in {
     os.environ.setdefault(key, value)
 
 from adapters.discord.event_selection import select_event
+from custom_errors import KnownError
 
 
 class EventSelectionAdapterTests(unittest.IsolatedAsyncioTestCase):
@@ -54,7 +55,7 @@ class EventSelectionAdapterTests(unittest.IsolatedAsyncioTestCase):
                 "adapters.discord.event_selection.EventSelector.create",
                 new=AsyncMock(return_value=modal),
             ),
-            self.assertRaisesRegex(Exception, "Modal was not submitted"),
+            self.assertRaisesRegex(KnownError, "Modal was not submitted"),
         ):
             await select_event(
                 interaction, store=object(), game=object(), format=object()

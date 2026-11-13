@@ -2,6 +2,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
+from custom_errors import KnownError
 from data.update_archetypes_data import AddUpdatedArchetypes
 
 
@@ -85,6 +86,29 @@ class UpdateArchetypesRepositoryTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(connection.commit_count, 1)
         self.assertIn("archetype_submissions", connection.fake_cursor.command)
+
+    async def test_zero_updated_rows_raise_a_known_error(self):
+        connection = FakeConnection(0)
+
+        with (
+            patch(
+                "infrastructure.database.AsyncConnection.connect",
+                new=AsyncMock(return_value=connection),
+            ),
+            self.assertRaisesRegex(KnownError, "Unable to update archetypes"),
+        ):
+            await AddUpdatedArchetypes(
+                SimpleNamespace(discord_id=123),
+                SimpleNamespace(id=4),
+                SimpleNamespace(id=5),
+                "Old Archetype",
+                "New Archetype",
+                True,
+                "Player",
+                99,
+                456,
+                "Discord Player",
+            )
 
 
 if __name__ == "__main__":

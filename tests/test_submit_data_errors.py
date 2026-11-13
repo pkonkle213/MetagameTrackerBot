@@ -48,7 +48,7 @@ class SubmissionModalErrorTests(unittest.IsolatedAsyncioTestCase):
         )
         interaction = make_interaction()
 
-        async def convert_csv(_event, file_path, upload):
+        async def convert_csv(file_path, upload):
             return DataConverted(
                 [upload],
                 None,
@@ -67,7 +67,7 @@ class SubmissionModalErrorTests(unittest.IsolatedAsyncioTestCase):
             await modal.on_submit(interaction)
 
         self.assertEqual(convert.await_count, 10)
-        upload_paths = [call.args[1] for call in convert.await_args_list]
+        upload_paths = [call.args[0] for call in convert.await_args_list]
         self.assertEqual(len(set(upload_paths)), 10)
         self.assertEqual(modal.converted_data.pairings_data, uploads)
         self.assertEqual(modal.converted_data.staged_source_files, tuple(upload_paths))

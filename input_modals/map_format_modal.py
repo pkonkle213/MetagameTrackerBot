@@ -3,6 +3,7 @@ from services.command_error_service import KnownError
 from data.formats_data import GetFormatsByGameId
 from services.formats_services import AddStoreFormatMap
 from discord import ui, SelectOption, Interaction
+from services.command_error_service import Error
 
 
 class MapFormatModal(ui.Modal, title="Map Format"):
@@ -37,9 +38,7 @@ class MapFormatModal(ui.Modal, title="Map Format"):
         await interaction.followup.send(result, ephemeral=True)
 
     async def on_error(self, interaction: Interaction, error: Exception) -> None:
-        await interaction.followup.send(
-            f"Oops! Something went wrong: {error}", ephemeral=True
-        )
+        await Error(interaction.client, interaction, error)
 
 
 def GetFormat(selection: str, formats: list[Format]) -> Format:

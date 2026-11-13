@@ -3,7 +3,7 @@ import discord
 from discord import ui
 from discord.ext import commands
 from tuple_conversions import Game, Format, Event, Hub, Store
-from services.command_error_service import KnownError
+from services.command_error_service import Error, KnownError
 
 MAGIC_MANA = [
   discord.SelectOption(label="White", value="White"),
@@ -103,7 +103,7 @@ class MagicLimitedSubmitArchetypeModal(discord.ui.Modal, title='Submit Archetype
       self.is_submitter)
 
   async def on_error(self, interaction: discord.Interaction, error: Exception) -> None:
-    await interaction.followup.send(f'Oops! Something went wrong: {error}', ephemeral=True)
+    await Error(self.bot, interaction, error)
     self.is_submitted = False
 
   async def on_timeout(self) -> None:
@@ -150,4 +150,4 @@ def GetEvent(
   for event in past_events:
     if event.id == int(event_id):
       return event
-  raise Exception('No event found?')
+  raise KnownError("No event found.")

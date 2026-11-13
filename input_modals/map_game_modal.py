@@ -1,7 +1,9 @@
 from data.games_data import GetAllGames
 from services.game_mapper_services import AddStoreGameMap
+from custom_errors import KnownError
 from tuple_conversions import Game, Store
 from discord import ui, SelectOption, Interaction, CategoryChannel
+from services.command_error_service import Error
 
 
 class MapGameModal(ui.Modal, title="Map Game"):
@@ -39,9 +41,7 @@ class MapGameModal(ui.Modal, title="Map Game"):
         await interaction.followup.send(result, ephemeral=True)
 
     async def on_error(self, interaction: Interaction, error: Exception) -> None:
-        await interaction.followup.send(
-            f"Oops! Something went wrong: {error}", ephemeral=True
-        )
+        await Error(interaction.client, interaction, error)
         self.is_submitted = False
 
     async def on_timeout(self) -> None:

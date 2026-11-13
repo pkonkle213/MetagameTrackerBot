@@ -620,7 +620,7 @@ class UploadedSourceTrackingTests(unittest.IsolatedAsyncioTestCase):
             patch.object(convert_input, "upload_bytes") as upload,
         ):
             result = await convert_input.ConvertAndUploadCSV(
-                make_event(), "/upload/source.csv", csv_file
+                "/upload/source.csv", csv_file
             )
 
         upload.assert_called_once_with(b"header\nvalue", "/upload/source.csv")
@@ -647,7 +647,7 @@ class UploadedSourceTrackingTests(unittest.IsolatedAsyncioTestCase):
             self.assertLogs(convert_input.logger, level="ERROR") as captured,
         ):
             result = await convert_input.ConvertAndUploadCSV(
-                make_event(), "/upload/source.csv", csv_file
+                "/upload/source.csv", csv_file
             )
 
         self.assertEqual(result.pairings_data, PAIRINGS)

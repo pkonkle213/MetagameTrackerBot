@@ -40,16 +40,8 @@ async def AddCards(deck_id: int, cards: list[Card]) -> int:
         return len(cards)
 
 
-def ConvertInputToPostgresArray(input_list: list[Card]) -> str:
-    card_names = [
-        card.card_name.replace("'", "''") for card in input_list if card.is_mainboard
-    ]
-    array_string = "',\n'".join(card_names)
-    return f"'{array_string}'"
-
-
 async def SelectArchetype(cards: list[Card], format: Format) -> str:
-    maindeck = ConvertInputToPostgresArray(cards)
+    mainboard = [card.card_name for card in cards if card.is_mainboard]
     async with (
         database_connection() as conn,
         conn.cursor() as cur,
@@ -120,9 +112,7 @@ async def SelectArchetype(cards: list[Card], format: Format) -> str:
             ),
             input_cards AS (
                 SELECT
-                    UNNEST(
-                        ARRAY[%s]
-                    ) AS card_name
+                    UNNEST(%s::text[]) AS card_name
             ),
             matched_ids AS (
                 SELECT
@@ -165,7 +155,7 @@ async def SelectArchetype(cards: list[Card], format: Format) -> str:
         LIMIT 1
         """
 
-        await cur.execute(command, [format.id, maindeck])
+        await cur.execute(command, [format.id, mainboard])
         archetype = await cur.fetchone()
         if archetype is None:
             return "Other"

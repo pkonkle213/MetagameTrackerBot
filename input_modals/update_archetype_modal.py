@@ -1,6 +1,7 @@
 from tuple_conversions import Store, Game, Format
 from discord.ext import commands
 from discord import ui, Interaction
+from services.command_error_service import Error
 from services.update_archetype_service import UpdateArchetypes
 
 
@@ -44,6 +45,4 @@ class UpdateArchetypeModal(ui.Modal, title="Update Archetypes"):
             )
 
     async def on_error(self, interaction: Interaction, error: Exception) -> None:
-        await interaction.followup.send(
-            f"Oops! Something went wrong: {error}", ephemeral=True
-        )
+        await Error(self.bot, interaction, error)

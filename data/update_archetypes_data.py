@@ -1,6 +1,7 @@
 from psycopg.rows import scalar_row
 
 from infrastructure.database import database_connection
+from custom_errors import KnownError
 from tuple_conversions import Store, Game, Format
 
 
@@ -74,5 +75,5 @@ async def AddUpdatedArchetypes(
         await conn.commit()
         row = await cur.fetchone()
         if not row:
-            raise Exception(f"Unable to update archetypes")
+            raise KnownError("Unable to update archetypes")
         return row

@@ -2,6 +2,7 @@
 
 from discord import Interaction
 
+from custom_errors import KnownError
 from input_modals.event_selector import EventSelector
 from tuple_conversions import Event, Format, Game, Store
 
@@ -19,5 +20,5 @@ async def select_event(
     await modal.wait()
 
     if not modal.is_submitted:
-        raise Exception("Modal was not submitted")
+        raise KnownError("Modal was not submitted")
     return modal.event

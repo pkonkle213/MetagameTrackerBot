@@ -63,6 +63,9 @@ async def SelectLeague(
     await interaction.response.send_modal(modal)
     await modal.wait()
 
+    if not modal.is_submitted or modal.league is None:
+        raise KnownError("League selection was not completed.")
+
     return modal.league
 
 

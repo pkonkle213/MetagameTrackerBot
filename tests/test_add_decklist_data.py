@@ -5,7 +5,6 @@ from unittest.mock import AsyncMock, patch
 from data.add_decklist_data import (
     AddCards,
     AddDeck,
-    ConvertInputToPostgresArray,
     SelectArchetype,
 )
 
@@ -94,20 +93,12 @@ class AddDecklistRepositoryTests(unittest.IsolatedAsyncioTestCase):
             ],
         )
 
-    async def test_array_conversion_keeps_only_mainboard_cards_and_escapes_quotes(self):
+    async def test_select_archetype_binds_only_mainboard_cards_as_array(self):
         cards = [
             SimpleNamespace(card_name="Forest", is_mainboard=True),
             SimpleNamespace(card_name="Bob's Spell", is_mainboard=True),
             SimpleNamespace(card_name="Sideboard Card", is_mainboard=False),
         ]
-
-        self.assertEqual(
-            ConvertInputToPostgresArray(cards),
-            "'Forest',\n'Bob''s Spell'",
-        )
-
-    async def test_select_archetype_passes_format_and_deck_array(self):
-        cards = [SimpleNamespace(card_name="Forest", is_mainboard=True)]
         result, connection = await self.run_query(
             SelectArchetype,
             cards,
@@ -116,7 +107,7 @@ class AddDecklistRepositoryTests(unittest.IsolatedAsyncioTestCase):
         )
 
         self.assertEqual(result, "Midrange")
-        self.assertEqual(connection.fake_cursor.parameters, [4, "'Forest'"])
+        self.assertEqual(connection.fake_cursor.parameters, [4, ["Forest", "Bob's Spell"]])
 
         result, _ = await self.run_query(
             SelectArchetype,

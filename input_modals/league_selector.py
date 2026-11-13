@@ -54,6 +54,7 @@ class LeagueSelector(ui.Modal, title="Select League"):
         self.game = game
         self.format = format
         self.is_submitted = False
+        self.league: League | None = None
 
         if len(self.leagues) == 0:
             raise KnownError("No leagues found for this store, game, and format")
@@ -76,15 +77,18 @@ class LeagueSelector(ui.Modal, title="Select League"):
         self.add_item(self.selected_league)
 
     async def on_submit(self, interaction: Interaction):
-        self.league = GetLeague(self.selected_league.component.values[0], self.leagues)
+        league = GetLeague(
+            int(self.selected_league.component.values[0]), self.leagues
+        )
+        self.league = league
         self.is_submitted = True
         if not self.isEdit:
             await interaction.response.defer()
         else:
             await interaction.response.send_message(
-                content=f"You selected {self.league.name}. Please fill out the form to edit the league.",
+                content=f"You selected {league.name}. Please fill out the form to edit the league.",
                 view=ConfirmView(
-                    self.bot, self.store, self.hub, self.game, self.format, self.league
+                    self.bot, self.store, self.hub, self.game, self.format, league
                 ),
                 ephemeral=True,
             )
@@ -92,6 +96,6 @@ class LeagueSelector(ui.Modal, title="Select League"):
 
 def GetLeague(league_id: int, all_leagues: list[League]) -> League:
     for league in all_leagues:
-        if league.id == int(league_id):
+        if league.id == league_id:
             return league
-    raise Exception("No league found?")
+    raise KnownError("No league found.")

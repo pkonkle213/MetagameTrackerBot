@@ -1,6 +1,6 @@
 from custom_errors import KnownError
 from services.date_functions import ConvertToDate
-from discord import ui, SelectOption, Interaction
+from discord import ui, SelectOption, Interaction, TextStyle
 from datetime import date
 from discord_messages import MessageChannel
 from discord.ext import commands
@@ -11,6 +11,7 @@ from services.league_input_modal_services import (
     SaveAssociatedStores,
     UpdateLeagueInput,
 )
+from services.command_error_service import Error
 
 
 class HubLeagueInputModal(ui.Modal, title="League Input"):
@@ -149,9 +150,7 @@ class HubLeagueInputModal(ui.Modal, title="League Input"):
         self.submitted = True
 
     async def on_error(self, interaction: Interaction, error: Exception) -> None:
-        await interaction.followup.send(
-            f"Something went wrong: {error}", ephemeral=True
-        )
+        await Error(self.bot, interaction, error)
         self.is_submitted = False
 
     async def on_timeout(self) -> None:

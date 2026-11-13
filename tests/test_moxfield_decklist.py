@@ -1,6 +1,6 @@
 import unittest
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, Mock, patch
 
 from api_calls import moxfield_decklist
 from custom_errors import KnownError
@@ -29,6 +29,30 @@ class MoxfieldDeckIdTests(unittest.TestCase):
 
 
 class GetMoxfieldArchetypeTests(unittest.IsolatedAsyncioTestCase):
+    async def test_http_error_message_does_not_expose_upstream_details(self):
+        response = SimpleNamespace(
+            raise_for_status=Mock(
+                side_effect=moxfield_decklist.requests.exceptions.HTTPError(
+                    "private upstream response"
+                )
+            )
+        )
+
+        with patch.object(
+            moxfield_decklist.requests, "get", return_value=response
+        ):
+            with self.assertRaisesRegex(
+                KnownError, "Unable to fetch the decklist"
+            ) as raised:
+                await moxfield_decklist.GetMoxfieldArchetype(
+                    "abc123",
+                    SimpleNamespace(id=5),
+                    SimpleNamespace(format_name="Standard"),
+                    "Player One",
+                )
+
+        self.assertNotIn("private upstream response", str(raised.exception))
+
     async def test_bare_deck_id_creates_canonical_link(self):
         response = SimpleNamespace(
             raise_for_status=lambda: None,

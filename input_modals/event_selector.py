@@ -1,6 +1,7 @@
 from discord import ui, SelectOption, Interaction
 from custom_errors import KnownError
 from data.data_input_menus import GetPreviousEvents
+from services.command_error_service import Error
 from tuple_conversions import Event, Format, Game, Store
 
 
@@ -55,9 +56,7 @@ class EventSelector(ui.Modal, title="Select Event"):
         await interaction.response.defer(thinking=False)
 
     async def on_error(self, interaction: Interaction, error: Exception) -> None:
-        await interaction.followup.send(
-            f"Oops! Something went wrong: {error}", ephemeral=True
-        )
+        await Error(interaction.client, interaction, error)
         self.is_submitted = False
 
     async def on_timeout(self) -> None:
@@ -69,4 +68,4 @@ def GetEvent(event_id: int, previous_events: list[Event]) -> Event:
         if event.id == int(event_id):
             return event
 
-    raise Exception("No event found?")
+    raise KnownError("No event found.")
