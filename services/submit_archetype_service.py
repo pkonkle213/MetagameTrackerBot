@@ -148,6 +148,12 @@ async def NotifyArchetypeSubmission(
     await interaction.followup.send(private_output, ephemeral=True)
     await MessageStoreFeed(bot, BuildMessage(interaction, event, archetypes), event)
 
+    return await _notify_event_progress(bot, interaction, event)
+
+
+async def _notify_event_progress(
+    bot: commands.Bot, interaction: Interaction, event: Event
+) -> Event:
     public_output, full_event_messages, updates_counted = await CheckEventPercentage(event)
     if updates_counted:
         event = event._replace(last_update=event.last_update + updates_counted)
