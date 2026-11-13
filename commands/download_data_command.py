@@ -62,7 +62,10 @@ class DownloadDataGroup(commands.GroupCog, name="download"):
           End of Date Range (MM/DD/YYYY)
         """
         await interaction.response.defer(ephemeral=True, thinking=False)
-        title, files = await GetPlayerData(interaction, start_date, end_date)
+        objects = interaction.extras.get("db_object")
+        title, files = await GetPlayerData(
+            objects, interaction.user.id, start_date, end_date
+        )
         if len(files) == 0:
             await interaction.followup.send("No data found for this player")
         else:

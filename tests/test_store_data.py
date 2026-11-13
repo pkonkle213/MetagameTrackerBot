@@ -5,10 +5,8 @@ from unittest.mock import AsyncMock, patch
 from data.store_data import (
     AddDiscord,
     AddStore,
-    DeleteStore,
     GetArchetypeFeed,
     GetFormatMapByEvent,
-    GetStoresWithOwners,
     UpdateApprovedHubs,
     UpdateHub,
     UpdateStore,
@@ -91,11 +89,6 @@ class StoreRepositoryTests(unittest.IsolatedAsyncioTestCase):
         return SimpleNamespace(guild=guild)
 
     async def test_store_list_and_archetype_feed_reads(self):
-        rows = [object()]
-        result, connection = await self.run_query(GetStoresWithOwners, rows=rows)
-        self.assertEqual(result, rows)
-        self.assertIn("ORDER BY", connection.fake_cursor.commands[0])
-
         result, connection = await self.run_query(
             GetArchetypeFeed, 123, 4, one=567
         )
@@ -229,16 +222,6 @@ class StoreRepositoryTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(result)
         self.assertIn("Unable to replace approved hubs", logs.output[0])
         self.assertEqual(connection.transaction_state, "rolled_back")
-
-    async def test_delete_store_commits_and_reports_row_presence(self):
-        result, connection = await self.run_query(DeleteStore, 123, one=True)
-        self.assertTrue(result)
-        self.assertEqual(connection.fake_cursor.parameters, [[123]])
-        self.assertEqual(connection.commit_count, 1)
-
-        result, _ = await self.run_query(DeleteStore, 123)
-        self.assertFalse(result)
-
 
 if __name__ == "__main__":
     unittest.main()

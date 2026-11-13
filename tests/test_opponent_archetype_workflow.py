@@ -97,6 +97,60 @@ class OpponentArchetypeWorkflowTests(unittest.IsolatedAsyncioTestCase):
         )
         modal_interaction.followup.send.assert_not_awaited()
 
+    async def test_changed_batch_continues_when_more_opponents_remain(self):
+        interaction = make_interaction()
+        first_modal_interaction = make_interaction()
+        final_interaction = make_interaction()
+        first_modal = SimpleNamespace(
+            is_submitted=True,
+            interaction=first_modal_interaction,
+            new_archetypes=[PlayerArchetype("Opponent One", "Deck One")],
+            wait=AsyncMock(return_value=False),
+        )
+        final_modal = SimpleNamespace(
+            is_submitted=True,
+            interaction=final_interaction,
+            new_archetypes=[],
+            wait=AsyncMock(return_value=False),
+        )
+        confirmation_interaction = make_interaction()
+        confirmation = SimpleNamespace(
+            action=workflow.ViewButtonEnum.Continue.value,
+            interaction=confirmation_interaction,
+            wait=AsyncMock(return_value=False),
+        )
+        opponents = [
+            OpponentArchetype(index, f"Opponent {index}", None)
+            for index in range(1, 7)
+        ]
+
+        with (
+            patch.object(
+                workflow,
+                "OpponentArchetypeModal",
+                side_effect=[first_modal, final_modal],
+            ),
+            patch.object(workflow, "ConfirmEvent", return_value=confirmation),
+            patch.object(
+                workflow, "BulkAddArchetypes", new_callable=AsyncMock
+            ) as save,
+        ):
+            result = await workflow.SubmitOpponentArchetypeBatch(
+                interaction,
+                make_interaction(),
+                SimpleNamespace(id=10),
+                opponents,
+                [],
+            )
+
+        self.assertIs(result, final_interaction)
+        save.assert_awaited_once()
+        first_modal_interaction.followup.send.assert_awaited_once_with(
+            "Continue to the next batch?",
+            view=confirmation,
+            ephemeral=True,
+        )
+
     async def test_command_notifies_once_with_all_saved_changes(self):
         bot = object()
         interaction = make_interaction()

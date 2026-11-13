@@ -145,7 +145,7 @@ class SubmitDataAndArchetypes(commands.GroupCog, name="submit"):
             raise KnownError("You can't submit data from a hub.")
 
         event, input_type, active_interaction, is_new_event = await EventForData(
-            self.bot, interaction, objects.store, objects.game, objects.format
+            interaction, objects.store, objects.game, objects.format
         )
 
         if not event or not input_type or not active_interaction:

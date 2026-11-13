@@ -23,17 +23,9 @@ def BuildDateRange(
     return date_start, date_end
 
 
-def DateDifference(date1: date, date2: date) -> int:
-    return abs((date1 - date2).days)
-
-
 def GetStartDate(end_date: date, weeks: int) -> date:
     start = end_date - timedelta(days=end_date.weekday()) - timedelta(weeks=weeks)
     return start
-
-
-def GetWeeksAgo(date: date, weeks: int) -> date:
-    return date - timedelta(weeks=weeks)
 
 
 def GetDaysAgo(date: date, days: int) -> date:

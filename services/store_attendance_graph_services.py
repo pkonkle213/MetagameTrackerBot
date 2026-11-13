@@ -30,16 +30,11 @@ def _Font(size: int, bold: bool = False) -> ImageFont.ImageFont:
 
 
 def _Series(
-    rows: list[Any], game_configured: bool, format_configured: bool
+    rows: list[Any], game_configured: bool
 ) -> dict[str, list[tuple[date, int]]]:
     series: dict[str, list[tuple[date, int]]] = {}
     for event_date, _event_name, game_name, format_name, players in rows:
-        if format_configured:
-            name = format_name
-        elif game_configured:
-            name = format_name
-        else:
-            name = game_name
+        name = format_name if game_configured else game_name
         series.setdefault(str(name), []).append((event_date, int(players)))
     return series
 
@@ -53,7 +48,7 @@ def BuildAttendanceGraphImage(
     if not rows:
         raise KnownError("No attendance data found for this store and date range.")
 
-    series = _Series(rows, game_configured, format_configured)
+    series = _Series(rows, game_configured)
     all_dates = [event_date for values in series.values() for event_date, _ in values]
     min_date, max_date = min(all_dates), max(all_dates)
     if min_date == max_date:
@@ -70,13 +65,56 @@ def BuildAttendanceGraphImage(
     draw.text((65, 62), "Players per event", fill="#555555", font=label_font)
 
     left, right, top, bottom = 100, 1040, 110, 570
+    _DrawAxes(draw, label_font, min_x, max_x, y_max, left, right, top, bottom)
+    _DrawSeries(
+        draw,
+        series,
+        format_configured,
+        label_font,
+        min_x,
+        max_x,
+        y_max,
+        left,
+        right,
+        top,
+        bottom,
+    )
+
+    draw.text((right - 75, bottom + 42), "Event date", fill="#555555", font=label_font)
+    output = BytesIO()
+    image.save(output, format="PNG")
+    return output.getvalue()
+
+
+def _PointCoordinates(
+    event_date: date,
+    attendance: int,
+    min_x: int,
+    max_x: int,
+    y_max: int,
+    left: int,
+    right: int,
+    top: int,
+    bottom: int,
+) -> tuple[int, int]:
     x_span, y_span = right - left, bottom - top
+    x = left + round((event_date.toordinal() - min_x) / (max_x - min_x) * x_span)
+    y = bottom - round(attendance / y_max * y_span)
+    return x, y
 
-    def point(event_date: date, attendance: int) -> tuple[int, int]:
-        x = left + round((event_date.toordinal() - min_x) / (max_x - min_x) * x_span)
-        y = bottom - round(attendance / y_max * y_span)
-        return x, y
 
+def _DrawAxes(
+    draw: ImageDraw.ImageDraw,
+    label_font: ImageFont.ImageFont,
+    min_x: int,
+    max_x: int,
+    y_max: int,
+    left: int,
+    right: int,
+    top: int,
+    bottom: int,
+) -> None:
+    x_span, y_span = right - left, bottom - top
     for tick in range(6):
         value = round(y_max * tick / 5)
         y = bottom - round(y_span * tick / 5)
@@ -90,61 +128,123 @@ def BuildAttendanceGraphImage(
         date_value = date.fromordinal(ordinal)
         x = left + round(x_span * tick / 4)
         draw.line((x, bottom, x, bottom + 5), fill="#555555", width=1)
-        draw.text((x - 35, bottom + 12), date_value.strftime("%m/%d/%y"), fill="#555555", font=label_font)
+        draw.text(
+            (x - 35, bottom + 12),
+            date_value.strftime("%m/%d/%y"),
+            fill="#555555",
+            font=label_font,
+        )
 
+
+def _DrawSeries(
+    draw: ImageDraw.ImageDraw,
+    series: dict[str, list[tuple[date, int]]],
+    format_configured: bool,
+    label_font: ImageFont.ImageFont,
+    min_x: int,
+    max_x: int,
+    y_max: int,
+    left: int,
+    right: int,
+    top: int,
+    bottom: int,
+) -> None:
     for series_index, (name, values) in enumerate(sorted(series.items())):
         color = COLORS[series_index % len(COLORS)]
         values.sort(key=lambda value: value[0])
-        coords = [point(event_date, attendance) for event_date, attendance in values]
+        coords = [
+            _PointCoordinates(
+                event_date, attendance, min_x, max_x, y_max, left, right, top, bottom
+            )
+            for event_date, attendance in values
+        ]
         if len(coords) > 1:
             draw.line(coords, fill=color, width=3)
         for x, y in coords:
-            draw.ellipse((x - 5, y - 5, x + 5, y + 5), fill=color, outline="white", width=1)
+            draw.ellipse(
+                (x - 5, y - 5, x + 5, y + 5),
+                fill=color,
+                outline="white",
+                width=1,
+            )
 
         if format_configured:
-            x_values = [event_date.toordinal() for event_date, _ in values]
-            y_values = [attendance for _, attendance in values]
-            mean_x = sum(x_values) / len(x_values)
-            mean_y = sum(y_values) / len(y_values)
-            denominator = sum((x - mean_x) ** 2 for x in x_values)
-            slope = (
-                sum((x - mean_x) * (y - mean_y) for x, y in zip(x_values, y_values))
-                / denominator
-                if denominator
-                else 0
+            _DrawTrendLine(
+                draw, values, min_x, max_x, y_max, left, right, top, bottom, label_font
             )
-            intercept = mean_y - slope * mean_x
-            trend_points = [
-                point(date.fromordinal(min_x), max(0, round(slope * min_x + intercept))),
-                point(date.fromordinal(max_x), max(0, round(slope * max_x + intercept))),
-            ]
-            for start, end in zip(trend_points, trend_points[1:]):
-                dx, dy = end[0] - start[0], end[1] - start[1]
-                distance = max(1, int((dx * dx + dy * dy) ** 0.5))
-                for offset in range(0, distance, 12):
-                    begin = offset / distance
-                    finish = min(offset + 6, distance) / distance
-                    draw.line(
-                        (
-                            round(start[0] + dx * begin),
-                            round(start[1] + dy * begin),
-                            round(start[0] + dx * finish),
-                            round(start[1] + dy * finish),
-                        ),
-                        fill=TREND_COLOR,
-                        width=2,
-                    )
-            draw.text((left + 10, top + 8), "Trend", fill=TREND_COLOR, font=label_font)
+        else:
+            _DrawLegendEntry(draw, name, color, series_index, left, top, label_font)
 
-        if not format_configured:
-            legend_x, legend_y = left + 15, top + 12 + series_index * 24
-            draw.line((legend_x, legend_y + 8, legend_x + 22, legend_y + 8), fill=color, width=3)
-            draw.text((legend_x + 30, legend_y), name, fill="#333333", font=label_font)
 
-    draw.text((right - 75, bottom + 42), "Event date", fill="#555555", font=label_font)
-    output = BytesIO()
-    image.save(output, format="PNG")
-    return output.getvalue()
+def _DrawTrendLine(
+    draw: ImageDraw.ImageDraw,
+    values: list[tuple[date, int]],
+    min_x: int,
+    max_x: int,
+    y_max: int,
+    left: int,
+    right: int,
+    top: int,
+    bottom: int,
+    label_font: ImageFont.ImageFont,
+) -> None:
+    x_values = [event_date.toordinal() for event_date, _ in values]
+    y_values = [attendance for _, attendance in values]
+    mean_x = sum(x_values) / len(x_values)
+    mean_y = sum(y_values) / len(y_values)
+    denominator = sum((x - mean_x) ** 2 for x in x_values)
+    slope = (
+        sum((x - mean_x) * (y - mean_y) for x, y in zip(x_values, y_values))
+        / denominator
+        if denominator
+        else 0
+    )
+    intercept = mean_y - slope * mean_x
+    trend_points = [
+        _PointCoordinates(
+            date.fromordinal(ordinal),
+            max(0, round(slope * ordinal + intercept)),
+            min_x,
+            max_x,
+            y_max,
+            left,
+            right,
+            top,
+            bottom,
+        )
+        for ordinal in (min_x, max_x)
+    ]
+    start, end = trend_points
+    dx, dy = end[0] - start[0], end[1] - start[1]
+    distance = max(1, int((dx * dx + dy * dy) ** 0.5))
+    for offset in range(0, distance, 12):
+        begin = offset / distance
+        finish = min(offset + 6, distance) / distance
+        draw.line(
+            (
+                round(start[0] + dx * begin),
+                round(start[1] + dy * begin),
+                round(start[0] + dx * finish),
+                round(start[1] + dy * finish),
+            ),
+            fill=TREND_COLOR,
+            width=2,
+        )
+    draw.text((left + 10, top + 8), "Trend", fill=TREND_COLOR, font=label_font)
+
+
+def _DrawLegendEntry(
+    draw: ImageDraw.ImageDraw,
+    name: str,
+    color: str,
+    series_index: int,
+    left: int,
+    top: int,
+    label_font: ImageFont.ImageFont,
+) -> None:
+    legend_x, legend_y = left + 15, top + 12 + series_index * 24
+    draw.line((legend_x, legend_y + 8, legend_x + 22, legend_y + 8), fill=color, width=3)
+    draw.text((legend_x + 30, legend_y), name, fill="#333333", font=label_font)
 
 
 async def GetAttendanceGraph(

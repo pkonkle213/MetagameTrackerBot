@@ -48,8 +48,8 @@ class AttendanceGraphImageTests(unittest.TestCase):
         ]
 
     def test_grouping_uses_format_or_game_based_on_channel_mapping(self):
-        by_format = graph_services._Series(self.rows, True, False)
-        by_game = graph_services._Series(self.rows, False, False)
+        by_format = graph_services._Series(self.rows, True)
+        by_game = graph_services._Series(self.rows, False)
 
         self.assertEqual(set(by_format), {"Standard", "Modern"})
         self.assertEqual(set(by_game), {"Magic"})

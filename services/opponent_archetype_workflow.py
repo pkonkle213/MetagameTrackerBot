@@ -66,6 +66,7 @@ async def SubmitOpponentArchetypeBatch(
         raise KnownError("Opponent archetypes were not submitted.")
 
     changed: list[PlayerArchetype] = modal.new_archetypes
+    status = "" if changed else "No opponent archetypes changed in this batch. "
     if changed:
         await BulkAddArchetypes(
             event,
@@ -77,8 +78,6 @@ async def SubmitOpponentArchetypeBatch(
             is_submitter=False,
         )
         all_changed.extend(changed)
-    else:
-        status = "No opponent archetypes changed in this batch. "
 
     if remaining_opponents:
         continuation = ConfirmEvent()

@@ -1,10 +1,12 @@
 import csv
+from datetime import date
 from io import BytesIO, StringIO
 from typing import Any
 
-from discord import File, Interaction
+from discord import File
 
-from tuple_conversions import InteractionObjects
+from custom_errors import KnownError
+from tuple_conversions import InteractionObjects, Store
 from services.date_functions import BuildDateRange
 from data.download_data import (
     GetStoreStandingData,
@@ -12,23 +14,24 @@ from data.download_data import (
     GetPlayerPairingData,
     GetPlayerStandingData,
 )
-from services.command_error_service import KnownError
+
+
+def _BuildDownloadMessage(store: Store, date_start: date, date_end: date) -> str:
+    name = store.store_name if store.store_name else store.discord_name
+    return (
+        f"Here is the data for {name.title()} between "
+        f"{date_start.strftime('%m/%d/%Y')} and {date_end.strftime('%m/%d/%Y')}:"
+    )
 
 
 async def GetStoreData(
-    objects: InteractionObjects, start_date: str, end_date: str
+    objects: InteractionObjects | None, start_date: str, end_date: str
 ) -> tuple[str, list[File]]:
-    if not objects.store:
+    if not objects or not objects.store:
         raise KnownError("No store found")
 
     date_start, date_end = BuildDateRange(start_date, end_date, objects.format)
-
-    name = (
-        objects.store.store_name
-        if objects.store.store_name
-        else objects.store.discord_name
-    )
-    message = f"Here is the data for {name.title()} between {date_start.strftime('%m/%d/%Y')} and {date_end.strftime('%m/%d/%Y')}:"
+    message = _BuildDownloadMessage(objects.store, date_start, date_end)
     files: list[File] = []
 
     participant_data = await GetStoreStandingData(
@@ -72,22 +75,16 @@ async def GetStoreData(
 
 
 async def GetPlayerData(
-    interaction: Interaction, start_date: str, end_date: str
+    objects: InteractionObjects | None,
+    user_id: int,
+    start_date: str,
+    end_date: str,
 ) -> tuple[str, list[File]]:
-    objects = interaction.extras.get("db_object")
     if not objects or not objects.store:
         raise KnownError("No store found")
 
-    user_id = interaction.user.id
-
     date_start, date_end = BuildDateRange(start_date, end_date, objects.format)
-
-    name = (
-        objects.store.store_name
-        if objects.store.store_name
-        else objects.store.discord_name
-    )
-    message = f"Here is the data for {name.title()} between {date_start.strftime('%m/%d/%Y')} and {date_end.strftime('%m/%d/%Y')}:"
+    message = _BuildDownloadMessage(objects.store, date_start, date_end)
     files: list[File] = []
 
     participant_data = await GetPlayerStandingData(

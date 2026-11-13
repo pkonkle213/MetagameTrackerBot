@@ -1,3 +1,5 @@
+import logging
+
 from discord.ext import commands
 from discord import ButtonStyle, Interaction, Object, app_commands, ui
 from checks import isPhil
@@ -9,6 +11,10 @@ from data.recent_event_copy_data import (
     RecentEventCopyPreview,
 )
 from settings import BOTGUILDID
+
+from services.command_error_service import Error
+
+logger = logging.getLogger(__name__)
 
 
 class RecentEventCopyConfirmation(ui.View):
@@ -36,7 +42,7 @@ class RecentEventCopyConfirmation(ui.View):
                     content="Preview expired. No data was changed.", view=None
                 )
             except Exception:
-                pass
+                logger.exception("Unable to expire recent event copy preview")
 
     @ui.button(label="Confirm copy", style=ButtonStyle.danger)
     async def confirm(
@@ -55,10 +61,7 @@ class RecentEventCopyConfirmation(ui.View):
         try:
             result = await CopyRecentEventsToStore(self.preview)
         except Exception as error:
-            print(
-                "Recent event copy failed "
-                f"({type(error).__name__}): {error}"
-            )
+            logger.exception("Recent event copy failed")
             await interaction.followup.send(
                 "The copy failed and the transaction was rolled back. "
                 "No partial copy was committed.",
@@ -109,7 +112,7 @@ class DatabaseCommands(commands.GroupCog, name="database"):
                         ephemeral=True,
                     )
         except Exception as e:
-            await interaction.followup.send(f"An error occurred: {e}", ephemeral=True)
+            await Error(self.bot, interaction, e)
 
     @app_commands.command(
         name="copy_recent_events",
@@ -137,13 +140,7 @@ class DatabaseCommands(commands.GroupCog, name="database"):
         try:
             preview = await PreviewRecentEventCopy(target_id)
         except Exception as error:
-            print(
-                "Recent event copy preview failed "
-                f"({type(error).__name__}): {error}"
-            )
-            await interaction.edit_original_response(
-                content="I couldn't prepare the preview. No data was changed."
-            )
+            await Error(self.bot, interaction, error)
             return
 
         if not preview.target_is_registered or not preview.target_is_store:

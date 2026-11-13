@@ -8,32 +8,6 @@ from tuple_conversions import Store, Event, ChannelFormatMapping, Hub, Game, For
 logger = logging.getLogger(__name__)
 
 
-async def GetStoresWithOwners() -> list[Store]:
-    """Gets every store and its owner from the stores view."""
-    async with (
-        database_connection() as conn,
-        conn.cursor(row_factory=class_row(Store)) as cur,
-    ):
-        command = """
-        SELECT
-            discord_id,
-            discord_name,
-            store_name,
-            owner_id,
-            owner_name,
-            store_address,
-            used_for_data,
-            region_id,
-            is_paid
-        FROM
-            stores_view
-        ORDER BY
-            store_name
-        """
-        await cur.execute(command)
-        return await cur.fetchall()
-
-
 async def UpdateHub(
     interaction: Interaction, discord_id: int, hub_name: str, hub_invite: str
 ) -> int | None:
@@ -157,22 +131,6 @@ async def UpdateStore(
             [guild.name, guild.owner_id, owner.name, store.discord_id],
         )
         return row
-
-
-async def DeleteStore(discord_id: int) -> bool:
-    async with (
-        database_connection() as conn,
-        conn.cursor() as cur,
-    ):
-        command = """
-        DELETE FROM Stores
-        WHERE discord_id = %s
-        RETURNING TRUE
-        """
-        await cur.execute(command, [discord_id])
-        await conn.commit()
-        success = await cur.fetchone()
-        return bool(success)
 
 
 async def GetFormatMapByEvent(event: Event) -> ChannelFormatMapping | None:

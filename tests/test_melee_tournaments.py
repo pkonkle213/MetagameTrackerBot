@@ -48,7 +48,11 @@ class MeleeTournamentApiTests(unittest.IsolatedAsyncioTestCase):
 
         session.get.assert_called_once_with(
             "https://melee.gg/api/tournament/321",
-            auth=aiohttp.BasicAuth("client-id", "client-secret"),
+            headers={
+                "Authorization": aiohttp.encode_basic_auth(
+                    "client-id", "client-secret"
+                )
+            },
         )
         self.assertEqual(details["Name"], "Weekly Event")
 

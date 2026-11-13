@@ -85,10 +85,58 @@ def BuildMetagameHeatmapImage(title: str, rows: list[MetagameHeatmapRow]) -> byt
     image = Image.new("RGB", (image_width, image_height), BACKGROUND)
     draw = ImageDraw.Draw(image)
 
+    _DrawHeatmapHeaders(
+        image,
+        draw,
+        title,
+        archetypes,
+        grid_left,
+        overall_x,
+        column_label_bottom,
+        overall_header_y,
+        title_font,
+        header_font,
+        column_label_font,
+        body_font,
+    )
+    _DrawHeatmapRows(
+        draw,
+        archetypes,
+        deck_stats,
+        matchups,
+        overall_x,
+        grid_left,
+        grid_top,
+        row_archetype_font,
+        body_font,
+        cell_font,
+        small_font,
+    )
+
+    output = BytesIO()
+    image.save(output, format="PNG", optimize=True)
+    return output.getvalue()
+
+
+def _DrawHeatmapHeaders(
+    image: Image.Image,
+    draw: ImageDraw.ImageDraw,
+    title: str,
+    archetypes: list[str],
+    grid_left: int,
+    overall_x: int,
+    column_label_bottom: int,
+    overall_header_y: int,
+    title_font: ImageFont.FreeTypeFont | ImageFont.ImageFont,
+    header_font: ImageFont.FreeTypeFont | ImageFont.ImageFont,
+    column_label_font: ImageFont.FreeTypeFont | ImageFont.ImageFont,
+    body_font: ImageFont.FreeTypeFont | ImageFont.ImageFont,
+) -> None:
     draw.text((32, 22), title, fill=TEXT_COLOR, font=title_font)
     draw.text(
         (32, 64),
-        f"Top {count} archetypes by player count. Cell: matchup win rate / games played.",
+        f"Top {len(archetypes)} archetypes by player count. "
+        "Cell: matchup win rate / games played.",
         fill=MUTED_COLOR,
         font=body_font,
     )
@@ -125,94 +173,171 @@ def BuildMetagameHeatmapImage(title: str, rows: list[MetagameHeatmapRow]) -> byt
         anchor="mm",
     )
 
+
+def _DrawHeatmapRows(
+    draw: ImageDraw.ImageDraw,
+    archetypes: list[str],
+    deck_stats: dict[str, tuple[int, float | None]],
+    matchups: dict[tuple[str, str], tuple[int, float | None]],
+    overall_x: int,
+    grid_left: int,
+    grid_top: int,
+    row_archetype_font: ImageFont.FreeTypeFont | ImageFont.ImageFont,
+    body_font: ImageFont.FreeTypeFont | ImageFont.ImageFont,
+    cell_font: ImageFont.FreeTypeFont | ImageFont.ImageFont,
+    small_font: ImageFont.FreeTypeFont | ImageFont.ImageFont,
+) -> None:
     for row_index, archetype in enumerate(archetypes):
         y = grid_top + row_index * CELL_HEIGHT
-        player_count = deck_stats[archetype][0]
-        player_count_label = f" ({player_count} players)"
-        archetype_width = draw.textlength(archetype, font=row_archetype_font)
-        draw.text(
-            (ROW_LABEL_X, y + CELL_HEIGHT // 2),
+        _DrawArchetypeRowLabel(
+            draw,
             archetype,
-            fill=TEXT_COLOR,
-            font=row_archetype_font,
-            anchor="lm",
+            deck_stats[archetype][0],
+            y,
+            row_archetype_font,
+            body_font,
         )
-        draw.text(
-            (ROW_LABEL_X + archetype_width, y + CELL_HEIGHT // 2),
-            player_count_label,
-            fill=MUTED_COLOR,
-            font=body_font,
-            anchor="lm",
+        _DrawOverallRateCell(draw, overall_x, y, deck_stats[archetype][1], cell_font)
+        _DrawMatchupCells(
+            draw,
+            archetype,
+            archetypes,
+            matchups,
+            grid_left,
+            y,
+            cell_font,
+            small_font,
         )
 
-        overall_percent = deck_stats[archetype][1]
-        overall_text = (
-            f"{overall_percent:.1f}%" if overall_percent is not None else "N/A"
+
+def _DrawArchetypeRowLabel(
+    draw: ImageDraw.ImageDraw,
+    archetype: str,
+    player_count: int,
+    y: int,
+    archetype_font: ImageFont.FreeTypeFont | ImageFont.ImageFont,
+    count_font: ImageFont.FreeTypeFont | ImageFont.ImageFont,
+) -> None:
+    player_count_label = f" ({player_count} players)"
+    archetype_width = draw.textlength(archetype, font=archetype_font)
+    draw.text(
+        (ROW_LABEL_X, y + CELL_HEIGHT // 2),
+        archetype,
+        fill=TEXT_COLOR,
+        font=archetype_font,
+        anchor="lm",
+    )
+    draw.text(
+        (ROW_LABEL_X + archetype_width, y + CELL_HEIGHT // 2),
+        player_count_label,
+        fill=MUTED_COLOR,
+        font=count_font,
+        anchor="lm",
+    )
+
+
+def _DrawOverallRateCell(
+    draw: ImageDraw.ImageDraw,
+    overall_x: int,
+    y: int,
+    overall_percent: float | None,
+    font: ImageFont.FreeTypeFont | ImageFont.ImageFont,
+) -> None:
+    overall_text = (
+        f"{overall_percent:.1f}%" if overall_percent is not None else "N/A"
+    )
+    draw.rounded_rectangle(
+        (
+            overall_x,
+            y + 3,
+            overall_x + OVERALL_WIDTH - 4,
+            y + CELL_HEIGHT - 3,
+        ),
+        radius=5,
+        fill="#EEF1F3",
+        outline=GRID_COLOR,
+    )
+    draw.text(
+        (overall_x + (OVERALL_WIDTH - 4) // 2, y + CELL_HEIGHT // 2),
+        overall_text,
+        fill=TEXT_COLOR,
+        font=font,
+        anchor="mm",
+    )
+
+
+def _DrawMatchupCells(
+    draw: ImageDraw.ImageDraw,
+    archetype: str,
+    archetypes: list[str],
+    matchups: dict[tuple[str, str], tuple[int, float | None]],
+    grid_left: int,
+    y: int,
+    cell_font: ImageFont.FreeTypeFont | ImageFont.ImageFont,
+    small_font: ImageFont.FreeTypeFont | ImageFont.ImageFont,
+) -> None:
+    for column_index, opponent in enumerate(archetypes):
+        x = grid_left + column_index * CELL_WIDTH
+        rect = (x + 2, y + 2, x + CELL_WIDTH - 2, y + CELL_HEIGHT - 2)
+        matchup = matchups.get((archetype, opponent))
+        _DrawMatchupCell(
+            draw,
+            rect,
+            x,
+            y,
+            opponent == archetype,
+            matchup,
+            cell_font,
+            small_font,
         )
-        draw.rounded_rectangle(
-            (
-                overall_x,
-                y + 3,
-                overall_x + OVERALL_WIDTH - 4,
-                y + CELL_HEIGHT - 3,
-            ),
-            radius=5,
-            fill="#EEF1F3",
-            outline=GRID_COLOR,
-        )
+
+
+def _DrawMatchupCell(
+    draw: ImageDraw.ImageDraw,
+    rect: tuple[int, int, int, int],
+    x: int,
+    y: int,
+    is_self_matchup: bool,
+    matchup: tuple[int, float | None] | None,
+    cell_font: ImageFont.FreeTypeFont | ImageFont.ImageFont,
+    small_font: ImageFont.FreeTypeFont | ImageFont.ImageFont,
+) -> None:
+    if is_self_matchup:
+        draw.rounded_rectangle(rect, radius=4, fill="#E6E9EB", outline=GRID_COLOR)
         draw.text(
-            (overall_x + (OVERALL_WIDTH - 4) // 2, y + CELL_HEIGHT // 2),
-            overall_text,
-            fill=TEXT_COLOR,
+            (x + CELL_WIDTH // 2, y + CELL_HEIGHT // 2),
+            "—",
+            fill=MUTED_COLOR,
             font=cell_font,
             anchor="mm",
         )
+        return
 
-        for column_index, opponent in enumerate(archetypes):
-            x = grid_left + column_index * CELL_WIDTH
-            rect = (x + 2, y + 2, x + CELL_WIDTH - 2, y + CELL_HEIGHT - 2)
-            if opponent == archetype:
-                fill = "#E6E9EB"
-                draw.rounded_rectangle(rect, radius=4, fill=fill, outline=GRID_COLOR)
-                draw.text(
-                    (x + CELL_WIDTH // 2, y + CELL_HEIGHT // 2),
-                    "—",
-                    fill=MUTED_COLOR,
-                    font=cell_font,
-                    anchor="mm",
-                )
-                continue
+    if matchup is None or matchup[1] is None:
+        fill = "#F4F5F6"
+        percent_text = "N/A"
+        games_text = "0 games"
+    else:
+        games, win_percent = matchup
+        fill = _WinRateColor(win_percent)
+        percent_text = f"{win_percent:.1f}%"
+        games_text = f"{games} games"
 
-            matchup = matchups.get((archetype, opponent))
-            if matchup is None or matchup[1] is None:
-                fill = "#F4F5F6"
-                percent_text = "N/A"
-                games_text = "0 games"
-            else:
-                games, win_percent = matchup
-                fill = _WinRateColor(win_percent)
-                percent_text = f"{win_percent:.1f}%"
-                games_text = f"{games} games"
-
-            draw.rounded_rectangle(rect, radius=4, fill=fill, outline=GRID_COLOR)
-            draw.text(
-                (x + CELL_WIDTH // 2, y + 23),
-                percent_text,
-                fill=TEXT_COLOR,
-                font=cell_font,
-                anchor="mm",
-            )
-            draw.text(
-                (x + CELL_WIDTH // 2, y + 44),
-                games_text,
-                fill=TEXT_COLOR,
-                font=small_font,
-                anchor="mm",
-            )
-
-    output = BytesIO()
-    image.save(output, format="PNG", optimize=True)
-    return output.getvalue()
+    draw.rounded_rectangle(rect, radius=4, fill=fill, outline=GRID_COLOR)
+    draw.text(
+        (x + CELL_WIDTH // 2, y + 23),
+        percent_text,
+        fill=TEXT_COLOR,
+        font=cell_font,
+        anchor="mm",
+    )
+    draw.text(
+        (x + CELL_WIDTH // 2, y + 44),
+        games_text,
+        fill=TEXT_COLOR,
+        font=small_font,
+        anchor="mm",
+    )
 
 
 def _LoadFont(

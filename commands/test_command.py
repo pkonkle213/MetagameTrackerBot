@@ -1,5 +1,9 @@
+import logging
+
 from discord import Interaction, app_commands
 from discord.ext import commands
+
+logger = logging.getLogger(__name__)
 
 
 class TestCommand(commands.Cog):
@@ -10,7 +14,7 @@ class TestCommand(commands.Cog):
     async def Test(self, interaction: Interaction):
         await interaction.response.defer(thinking=True, ephemeral=True)
         objects = interaction.extras.get("db_object")
-        print("Objects received:", objects)
+        logger.debug("Test command database context available: %s", objects is not None)
         await interaction.followup.send("All done!")
 
 

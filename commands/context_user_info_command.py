@@ -1,9 +1,8 @@
 from discord import Interaction, Member, app_commands
 from discord.ext import commands
 
-import settings
 from custom_errors import KnownError
-from discord_messages import MessageChannel
+from services.command_error_service import Error
 from services.user_info_services import GetUserData
 
 
@@ -44,15 +43,9 @@ class UserInfoCommand(commands.Cog):
                 output += f"\t{deck.archetype_played} - {deck.chance_played}%\n"
             await interaction.followup.send(output, ephemeral=True)
         except KnownError as error:
-            await interaction.followup.send(error.message, ephemeral=True)
+            await Error(self.bot, interaction, error)
         except Exception as exception:
-            await MessageChannel(
-                self.bot, str(exception), settings.BOTGUILDID, settings.ERRORCHANNELID
-            )
-            await interaction.followup.send(
-                "Something unexpected went wrong. It's been reported. Please try again in a few hours.",
-                ephemeral=True,
-            )
+            await Error(self.bot, interaction, exception)
 
 
 async def setup(bot: commands.Bot):

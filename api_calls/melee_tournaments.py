@@ -40,7 +40,11 @@ async def GetMeleeTournamentPairings(tournament_id: str, store: Store) -> list[A
                 aiohttp.ClientSession() as session,
                 session.get(
                     api_url,
-                    auth=aiohttp.BasicAuth(client_id, client_secret),
+                    headers={
+                        "Authorization": aiohttp.encode_basic_auth(
+                            client_id, client_secret
+                        )
+                    },
                 ) as response,
             ):
                 if response.status != 200:
@@ -79,7 +83,11 @@ async def GetMeleeTournamentDetails(tournament_id: str, store: Store) -> dict[st
             aiohttp.ClientSession() as session,
             session.get(
                 api_url,
-                auth=aiohttp.BasicAuth(client_id, client_secret),
+                headers={
+                    "Authorization": aiohttp.encode_basic_auth(
+                        client_id, client_secret
+                    )
+                },
             ) as response,
         ):
             if response.status != 200:

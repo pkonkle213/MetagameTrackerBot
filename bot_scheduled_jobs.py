@@ -16,10 +16,31 @@ logger = logging.getLogger(__name__)
 EASTERN = timezone("US/Eastern")
 
 
+async def _report_job_failure(
+    bot: commands.Bot, job_name: str, error: Exception
+) -> None:
+    logger.error(
+        "Scheduled job %s failed",
+        job_name,
+        exc_info=(type(error), error, error.__traceback__),
+    )
+    try:
+        await MessageUser(
+            bot,
+            f"Scheduled job {job_name} failed. Check the bot logs for details.",
+            PHILID,
+        )
+    except Exception:
+        logger.exception("Unable to notify owner about scheduled job %s", job_name)
+
+
 @tasks.loop(time=time(hour=18, minute=0, tzinfo=EASTERN))
 async def find_unknown_archetypes(bot: commands.Bot) -> None:
     """Check for events that are three days old and have unknown archetypes."""
-    await EventCheck(bot)
+    try:
+        await EventCheck(bot)
+    except Exception as error:
+        await _report_job_failure(bot, "unknown-archetype check", error)
 
 
 @find_unknown_archetypes.before_loop
@@ -36,9 +57,8 @@ async def sync_paid_entities(bot: commands.Bot) -> None:
         await paid_users.UpdatePaidUsers()
         await paid_users.UpdatePaidStores()
         await paid_users.UpdatePaidHubs()
-    except Exception:
-        logger.exception("Unable to refresh paid entities")
-        await MessageUser(bot, "Error updating paid entities.", PHILID)
+    except Exception as error:
+        await _report_job_failure(bot, "paid-entity refresh", error)
 
 
 @sync_paid_entities.before_loop
@@ -53,9 +73,8 @@ async def update_data_guild(bot: commands.Bot) -> None:
         return
     try:
         await UpdateDataGuild(bot)
-    except Exception:
-        logger.exception("Unable to update the data guild")
-        await MessageUser(bot, "Error updating data guild.", PHILID)
+    except Exception as error:
+        await _report_job_failure(bot, "data-guild update", error)
 
 
 @update_data_guild.before_loop

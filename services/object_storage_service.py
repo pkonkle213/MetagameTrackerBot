@@ -1,4 +1,3 @@
-import os
 import json
 from replit.object_storage import Client
 
@@ -8,27 +7,6 @@ BUCKET_NAME = "NewEventData"
 def get_client() -> Client:
     """Gets the Replit Object Storage client for the NewEventData bucket."""
     return Client()
-
-
-def upload_file(file_path: str, destination_name: str | None = None) -> str:
-    """
-    Uploads a file to the NewEventData bucket.
-    
-    Args:
-        file_path: Path to the local file to upload
-        destination_name: Name for the file in storage (optional, uses original name if not provided)
-    
-    Returns:
-        str: The path to the uploaded file in storage
-    """
-    client = get_client()
-    
-    if destination_name is None:
-        destination_name = os.path.basename(file_path)
-    
-    client.upload_from_filename(destination_name, file_path)
-    
-    return f"/{BUCKET_NAME}/{destination_name}"
 
 
 def upload_bytes(data: bytes, destination_name: str, content_type: str = "application/octet-stream") -> str:
@@ -85,52 +63,6 @@ def upload_json(data: dict | list, destination_name: str) -> str:
     return f"/{BUCKET_NAME}/{destination_name}"
 
 
-def download_file(source_name: str, destination_path: str) -> str:
-    """
-    Downloads a file from the NewEventData bucket.
-    
-    Args:
-        source_name: Name of the file in storage
-        destination_path: Local path to save the file
-    
-    Returns:
-        str: The local path to the downloaded file
-    """
-    client = get_client()
-    
-    client.download_to_filename(source_name, destination_path)
-    
-    return destination_path
-
-
-def download_as_bytes(source_name: str) -> bytes:
-    """
-    Downloads a file from the NewEventData bucket as bytes.
-    
-    Args:
-        source_name: Name of the file in storage
-    
-    Returns:
-        bytes: The file content as bytes
-    """
-    client = get_client()
-    return client.download_as_bytes(source_name)
-
-
-def download_as_string(source_name: str) -> str:
-    """
-    Downloads a file from the NewEventData bucket as a string.
-    
-    Args:
-        source_name: Name of the file in storage
-    
-    Returns:
-        str: The file content as string
-    """
-    client = get_client()
-    return client.download_as_text(source_name)
-
-
 def delete_file(file_name: str) -> bool:
     """
     Deletes a file from the NewEventData bucket.
@@ -144,63 +76,3 @@ def delete_file(file_name: str) -> bool:
     client = get_client()
     client.delete(file_name)
     return True
-
-
-def list_files(prefix: str | None = None) -> list:
-    """
-    Lists all files in the NewEventData bucket.
-    
-    Args:
-        prefix: Optional prefix to filter files
-    
-    Returns:
-        list: List of file names in the bucket
-    """
-    client = get_client()
-    objects = client.list()
-    
-    if prefix:
-        return [obj.name for obj in objects if obj.name.startswith(prefix)]
-    return [obj.name for obj in objects]
-
-
-def get_latest_file_bytes(prefix: str, allowed_suffix: str) -> tuple[str, bytes]:
-    """Download the most recently updated matching object under a storage prefix."""
-    client = get_client()
-    # The App Storage SDK's public list() result includes names only. Its bucket
-    # listing exposes GCS updated metadata, which is needed to identify the latest upload.
-    bucket = client._Client__bucket()
-    blobs = [
-        blob
-        for blob in bucket.list_blobs(prefix=prefix)
-        if blob.name.lower().endswith(allowed_suffix.lower())
-    ]
-    if not blobs:
-        raise FileNotFoundError(
-            f"No {allowed_suffix} files found in the App Storage folder."
-        )
-    if any(blob.updated is None for blob in blobs):
-        raise RuntimeError("App Storage did not return upload timestamps for all files.")
-
-    latest = max(blobs, key=lambda blob: blob.updated)
-    return latest.name, latest.download_as_bytes()
-
-
-def get_object_updated(object_name: str):
-    """Return the App Storage update timestamp for one object, if it exists."""
-    blob = get_client()._Client__bucket().get_blob(object_name)
-    return blob.updated if blob is not None else None
-
-
-def file_exists(file_name: str) -> bool:
-    """
-    Checks if a file exists in the NewEventData bucket.
-    
-    Args:
-        file_name: Name of the file to check
-    
-    Returns:
-        bool: True if the file exists
-    """
-    client = get_client()
-    return client.exists(file_name)

@@ -1,7 +1,5 @@
 from custom_errors import KnownError
-from discord_messages import MessageChannel
 from discord import Interaction
-from discord.ext import commands
 from input_modals.submit_event_modal import SubmitEventModal
 from tuple_conversions import Format, Game, Store, Event, ViewButtonEnum
 from views.confirm_event import ConfirmEvent
@@ -9,7 +7,6 @@ from data.data_input_menus import GetEventTypes, GetPreviousEvents
 
 # Name update: SelectOrCreateEvent
 async def EventForData(
-    bot: commands.Bot,
     interaction: Interaction,
     store: Store,
     game: Game,
@@ -19,12 +16,13 @@ async def EventForData(
     previous_events = await GetPreviousEvents(store, game, format)
     modal = SubmitEventModal(store, game, format, event_types, previous_events)
     await interaction.response.send_modal(modal)
-    await modal.wait()
+    if await modal.wait():
+        raise KnownError("Event selection timed out. Please try again.")
     
     selected_event = modal.submitted_event
     data_submission_type = modal.data_submission_type
-    if not selected_event or not data_submission_type:
-        raise Exception("No event or input type selected")
+    if selected_event is None or data_submission_type is None:
+        raise KnownError("No event or input type was selected.")
 
     input_type = data_submission_type
 
@@ -53,10 +51,13 @@ Data Submission Type: {input_name}```"""
     await interaction.followup.send(
         f"{event_output}\nIs this correct?", view=view, ephemeral=True
     )
-    await view.wait()
+    if await view.wait():
+        raise KnownError("Event confirmation timed out. No data was submitted.")
 
     if view.action == ViewButtonEnum.Cancel.value:
         return None, None, None, False
+    if view.interaction is None:
+        raise KnownError("Event confirmation was not received.")
 
     is_created = selected_event.id == 0
     return selected_event, input_type, view.interaction, is_created

@@ -1,3 +1,4 @@
+from services.command_error_service import Error
 from discord import Interaction, app_commands, Object
 from discord.ext import commands
 from settings import BOTGUILDID
@@ -23,9 +24,7 @@ class ForceDataGuildUpdate(commands.GroupCog, name="force_update"):
 
             await interaction.followup.send("All paid objects successfully updated!")
         except Exception as exception:
-            await interaction.followup.send(
-                f"Error updating paid objects: {exception}", ephemeral=True
-            )
+            await Error(self.bot, interaction, exception)
 
     @app_commands.command(
         name="data_guild", description="Force an update of the data guild"
@@ -37,7 +36,7 @@ class ForceDataGuildUpdate(commands.GroupCog, name="force_update"):
             await UpdateDataGuild(self.bot)
             await interaction.followup.send("Data guild updated!")
         except Exception as exception:
-            await interaction.followup.send(f"Error updating data guild: {exception}")
+            await Error(self.bot, interaction, exception)
 
 
 async def setup(bot: commands.Bot):
