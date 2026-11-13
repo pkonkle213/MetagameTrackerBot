@@ -1,0 +1,1 @@
+"""Discord-specific interaction adapters."""

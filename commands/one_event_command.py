@@ -1,9 +1,9 @@
 from discord import Interaction, app_commands
 from discord.ext import commands
+from adapters.discord.event_selection import select_event
 from services.one_event_decklists import OneEventDecklists
 from checks import IsStore
 from custom_errors import KnownError
-from input_modals.event_selector import EventSelector
 from output_builder import BuildTableOutput
 from services.command_error_service import Error
 from services.one_event_details import OneEventDetails, OneEventMeta
@@ -24,14 +24,12 @@ class OneEventCommands(commands.GroupCog, name="one_event"):
         if not objects or not objects.store or not objects.game or not objects.format:
             raise KnownError("No store, game, or format found.")
 
-        modal = await EventSelector.create(objects.store, objects.game, objects.format)
-        await interaction.response.send_modal(modal)
-        await modal.wait()
-
-        if not modal.is_submitted:
-            raise Exception("Modal was not submitted")
-
-        event = modal.event
+        event = await select_event(
+            interaction,
+            store=objects.store,
+            game=objects.game,
+            format=objects.format,
+        )
 
         title, headers, data = await OneEventMeta(event)
         output = BuildTableOutput(title, headers, data)
@@ -50,14 +48,12 @@ class OneEventCommands(commands.GroupCog, name="one_event"):
         if not objects or not objects.store or not objects.game or not objects.format:
             raise KnownError("No store, game, or format found.")
 
-        modal = await EventSelector.create(objects.store, objects.game, objects.format)
-        await interaction.response.send_modal(modal)
-        await modal.wait()
-
-        if not modal.is_submitted:
-            raise Exception("Modal was not submitted")
-
-        event = modal.event
+        event = await select_event(
+            interaction,
+            store=objects.store,
+            game=objects.game,
+            format=objects.format,
+        )
 
         table = await OneEventDetails(event)
         output = BuildTableOutput(table.title, table.headers, table.data)
@@ -76,14 +72,12 @@ class OneEventCommands(commands.GroupCog, name="one_event"):
         if not objects or not objects.store or not objects.game or not objects.format:
             raise KnownError("No store, game, or format found.")
 
-        modal = await EventSelector.create(objects.store, objects.game, objects.format)
-        await interaction.response.send_modal(modal)
-        await modal.wait()
-
-        if not modal.is_submitted:
-            raise Exception("Modal was not submitted")
-
-        event = modal.event
+        event = await select_event(
+            interaction,
+            store=objects.store,
+            game=objects.game,
+            format=objects.format,
+        )
         await OneEventDecklists(interaction, event)
 
     @OneEventMetaCommand.error
