@@ -6,7 +6,7 @@ from tuple_conversions import Event, League, MetagameResult
 
 # TODO: Something feels like I could consolidate these into fewer functions
 async def GetHubLeagueMetagame(league: League) -> list[MetagameResult]:
-    metagame = f"""
+    metagame = """
     SELECT
         COALESCE(ua.archetype_played, 'Unknown') AS archetype_played,
         sum(fs.wins) / (sum(fs.wins) + sum(fs.losses) + sum(fs.draws)) AS win_percent,
@@ -17,16 +17,16 @@ async def GetHubLeagueMetagame(league: League) -> list[MetagameResult]:
         INNER JOIN hub_league_stores hls ON e.discord_id = hls.store_discord_id
         LEFT JOIN unique_archetypes ua ON fs.event_id = ua.event_id AND UPPER(fs.player_name) = upper(ua.player_name)
     WHERE
-        hls.league_id = {league.id}
+        hls.league_id = %s
     GROUP BY
         archetype_played
     """
-    data = await GetLeagueMetagame(metagame)
+    data = await GetLeagueMetagame(metagame, [league.id])
     return data
 
 
 async def GetStoreLeagueMetagame(league: League) -> list[MetagameResult]:
-    metagame = f"""
+    metagame = """
     SELECT
         COALESCE(ua.archetype_played, 'Unknown') AS archetype_played,
         sum(fp.wins) / (sum(fp.wins) + sum(fp.losses) + sum(fp.draws)) AS win_percent,
@@ -37,15 +37,18 @@ async def GetStoreLeagueMetagame(league: League) -> list[MetagameResult]:
         AND UPPER(fp.player_name) = UPPER(ua.player_name)
         INNER JOIN events e ON fp.event_id = e.id
     WHERE
-        e.league_id = {league.id}
+        e.league_id = %s
     GROUP BY
         ua.archetype_played
     """
-    data = await GetLeagueMetagame(metagame)
+    data = await GetLeagueMetagame(metagame, [league.id])
     return data
 
 
-async def GetLeagueMetagame(metagame: str) -> list[MetagameResult]:
+async def GetLeagueMetagame(
+    metagame: str,
+    parameters: list[object] | None = None,
+) -> list[MetagameResult]:
     async with (
         database_connection() as conn,
         conn.cursor(row_factory=class_row(MetagameResult)) as cur,
@@ -68,7 +71,7 @@ async def GetLeagueMetagame(metagame: str) -> list[MetagameResult]:
             3 DESC
         """
 
-        await cur.execute(command)  # type: ignore[arg-type]
+        await cur.execute(command, parameters or [])
         rows = await cur.fetchall()
         return rows
 
@@ -112,7 +115,10 @@ async def OneEventMetagame(event: Event) -> list[MetagameResult]:
         return rows
 
 
-async def GetTheMetagame(criteria: str) -> list[MetagameResult]:
+async def GetTheMetagame(
+    criteria: str,
+    parameters: list[object],
+) -> list[MetagameResult]:
     async with (
         database_connection() as conn,
         conn.cursor(row_factory=class_row(MetagameResult)) as cur,
@@ -145,6 +151,6 @@ async def GetTheMetagame(criteria: str) -> list[MetagameResult]:
             3 DESC
         """
 
-        await cur.execute(command)  # type: ignore[arg-type]
+        await cur.execute(command, parameters)
         rows = await cur.fetchall()
         return rows

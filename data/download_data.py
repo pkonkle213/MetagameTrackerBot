@@ -26,6 +26,15 @@ async def GetStoreStandingData(
     start_date: date,
     end_date: date,
 ) -> list[StoreStandingData]:
+    game_filter = "AND e.game_id = %s" if game else ""
+    format_filter = "AND e.format_id = %s" if format else ""
+    parameters: list[object] = [store.discord_id]
+    if game:
+        parameters.append(game.id)
+    if format:
+        parameters.append(format.id)
+    parameters.extend([start_date, end_date])
+
     async with (
         database_connection() as conn,
         conn.cursor(row_factory=class_row(StoreStandingData)) as cur,
@@ -50,10 +59,10 @@ async def GetStoreStandingData(
             INNER JOIN games g ON g.id = e.game_id
             INNER JOIN formats f ON f.id = e.format_id
         WHERE
-            e.discord_id = {store.discord_id}
-            {f"AND e.game_id = {game.id}" if game else ""}
-            {f"AND e.format_id = {format.id}" if format else ""}
-            AND e.event_date BETWEEN '{start_date}' AND '{end_date}'
+            e.discord_id = %s
+            {game_filter}
+            {format_filter}
+            AND e.event_date BETWEEN %s AND %s
         ORDER BY
             event_date DESC,
             game_name,
@@ -62,7 +71,7 @@ async def GetStoreStandingData(
             draws desc
         """
 
-        await cur.execute(command)  # type: ignore[arg-type]
+        await cur.execute(command, parameters)
         rows = await cur.fetchall()
         return rows
 
@@ -87,6 +96,15 @@ async def GetStorePairingData(
     start_date: date,
     end_date: date,
 ) -> list[StorePairingData]:
+    game_filter = "AND e.game_id = %s" if game else ""
+    format_filter = "AND e.format_id = %s" if format else ""
+    parameters: list[object] = [store.discord_id]
+    if game:
+        parameters.append(game.id)
+    if format:
+        parameters.append(format.id)
+    parameters.extend([start_date, end_date])
+
     async with (
         database_connection() as conn,
         conn.cursor(row_factory=class_row(StorePairingData)) as cur,
@@ -114,10 +132,10 @@ async def GetStorePairingData(
             LEFT JOIN unique_archetypes ua2 ON ua2.event_id = e.id
             AND upper(ua2.player_name) = upper(frr.opponent_name)
         WHERE
-            s.discord_id = {store.discord_id}  
-            {f"AND e.game_id = {game.id}" if game else ""}
-            {f"AND e.format_id = {format.id}" if format else ""}
-            AND e.event_date BETWEEN '{start_date}' AND '{end_date}'
+            s.discord_id = %s
+            {game_filter}
+            {format_filter}
+            AND e.event_date BETWEEN %s AND %s
         ORDER BY
             g.game_name,
             f.format_name,
@@ -126,7 +144,7 @@ async def GetStorePairingData(
             frr.player_name
         """
 
-        await cur.execute(command)  # type: ignore[arg-type]
+        await cur.execute(command, parameters)
         rows = await cur.fetchall()
         return rows
 
@@ -150,6 +168,15 @@ async def GetPlayerPairingData(
     end_date: date,
     user_id: int,
 ) -> list[PlayerPairingData]:
+    game_filter = "AND e.game_id = %s" if game else ""
+    format_filter = "AND e.format_id = %s" if format else ""
+    parameters: list[object] = [store.discord_id, user_id]
+    if game:
+        parameters.append(game.id)
+    if format:
+        parameters.append(format.id)
+    parameters.extend([start_date, end_date])
+
     async with (
         database_connection() as conn,
         conn.cursor(row_factory=class_row(PlayerPairingData)) as cur,
@@ -175,11 +202,11 @@ async def GetPlayerPairingData(
             INNER JOIN player_names pn ON pn.discord_id = e.discord_id
             AND UPPER(pn.player_name) = UPPER(frr.player_name)
         WHERE
-            s.discord_id = {store.discord_id}
-            AND pn.submitter_id = {user_id}
-            {f"AND e.game_id = {game.id}" if game else ""}
-            {f"AND e.format_id = {format.id}" if format else ""}
-            AND e.event_date BETWEEN '{start_date}' AND '{end_date}'
+            s.discord_id = %s
+            AND pn.submitter_id = %s
+            {game_filter}
+            {format_filter}
+            AND e.event_date BETWEEN %s AND %s
         ORDER BY
             g.game_name,
             f.format_name,
@@ -187,7 +214,7 @@ async def GetPlayerPairingData(
             round_number
         """
 
-        await cur.execute(command)  # type: ignore[arg-type]
+        await cur.execute(command, parameters)
         rows = await cur.fetchall()
         return rows
 
@@ -211,6 +238,15 @@ async def GetPlayerStandingData(
     end_date: date,
     user_id: int,
 ) -> list[PlayerStandingData]:
+    game_filter = "AND e.game_id = %s" if game else ""
+    format_filter = "AND e.format_id = %s" if format else ""
+    parameters: list[object] = [store.discord_id]
+    if game:
+        parameters.append(game.id)
+    if format:
+        parameters.append(format.id)
+    parameters.extend([start_date, end_date, user_id])
+
     async with (
         database_connection() as conn,
         conn.cursor(row_factory=class_row(PlayerStandingData)) as cur,
@@ -236,11 +272,11 @@ async def GetPlayerStandingData(
             INNER JOIN player_names pn ON pn.discord_id = e.discord_id
             AND UPPER(pn.player_name) = UPPER(fp.player_name)
         WHERE
-            e.discord_id = {store.discord_id}
-            {f"AND e.game_id = {game.id}" if game else ""}
-            {f"AND e.format_id = {format.id}" if format else ""}
-            AND e.event_date BETWEEN '{start_date}' AND '{end_date}'
-            AND pn.submitter_id = {user_id}
+            e.discord_id = %s
+            {game_filter}
+            {format_filter}
+            AND e.event_date BETWEEN %s AND %s
+            AND pn.submitter_id = %s
         ORDER BY
             event_date DESC,
             game_name,
@@ -249,6 +285,6 @@ async def GetPlayerStandingData(
             draws desc
         """
 
-        await cur.execute(command)  # type: ignore[arg-type]
+        await cur.execute(command, parameters)
         rows = await cur.fetchall()
         return rows

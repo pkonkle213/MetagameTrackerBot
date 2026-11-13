@@ -15,6 +15,7 @@ class FakeCursor:
     def __init__(self, rows):
         self.rows = rows
         self.command = None
+        self.parameters = None
 
     async def __aenter__(self):
         return self
@@ -24,6 +25,7 @@ class FakeCursor:
 
     async def execute(self, command, parameters=None):
         self.command = command
+        self.parameters = parameters
 
     async def fetchall(self):
         return self.rows
@@ -55,10 +57,10 @@ class PersonalHistoryRepositoryTests(unittest.IsolatedAsyncioTestCase):
 
         connect.assert_awaited_once()
         self.assertEqual(result, rows)
-        return connection.fake_cursor.command
+        return connection.fake_cursor
 
     async def test_store_pairings_history_keeps_scope_and_player_filters(self):
-        query = await self.run_query(
+        cursor = await self.run_query(
             GetStorePairingsHistory,
             99,
             SimpleNamespace(discord_id=456),
@@ -68,14 +70,18 @@ class PersonalHistoryRepositoryTests(unittest.IsolatedAsyncioTestCase):
             date(2026, 12, 31),
         )
 
-        self.assertIn("pn.submitter_id = 99", query)
-        self.assertIn("s.discord_id = 456", query)
-        self.assertIn("e.game_id = 1", query)
-        self.assertIn("e.format_id = 2", query)
-        self.assertIn("ORDER BY", query)
+        self.assertEqual(
+            cursor.parameters,
+            [99, 456, date(2026, 1, 1), date(2026, 12, 31), 1, 2],
+        )
+        self.assertIn("pn.submitter_id = %s", cursor.command)
+        self.assertIn("s.discord_id = %s", cursor.command)
+        self.assertIn("e.game_id = %s", cursor.command)
+        self.assertIn("e.format_id = %s", cursor.command)
+        self.assertIn("ORDER BY", cursor.command)
 
     async def test_hub_pairings_history_keeps_hub_and_region_filters(self):
-        query = await self.run_query(
+        cursor = await self.run_query(
             GetHubPairingsHistory,
             99,
             SimpleNamespace(discord_id=789),
@@ -86,12 +92,16 @@ class PersonalHistoryRepositoryTests(unittest.IsolatedAsyncioTestCase):
             date(2026, 12, 31),
         )
 
-        self.assertIn("sah.hub_discord_id = 789", query)
-        self.assertIn("s.region_id = 3", query)
-        self.assertIn("pn.submitter_id = 99", query)
+        self.assertEqual(
+            cursor.parameters,
+            [99, date(2026, 1, 1), date(2026, 12, 31), 789, 1, 2, 3],
+        )
+        self.assertIn("sah.hub_discord_id = %s", cursor.command)
+        self.assertIn("s.region_id = %s", cursor.command)
+        self.assertIn("pn.submitter_id = %s", cursor.command)
 
     async def test_hub_standings_history_keeps_hub_and_region_filters(self):
-        query = await self.run_query(
+        cursor = await self.run_query(
             GetHubStandingsHistory,
             99,
             SimpleNamespace(discord_id=789),
@@ -102,12 +112,16 @@ class PersonalHistoryRepositoryTests(unittest.IsolatedAsyncioTestCase):
             date(2026, 12, 31),
         )
 
-        self.assertIn("sah.hub_discord_id = 789", query)
-        self.assertIn("sv.region_id = 3", query)
-        self.assertIn("pn.submitter_id = 99", query)
+        self.assertEqual(
+            cursor.parameters,
+            [99, date(2026, 1, 1), date(2026, 12, 31), 789, 1, 2, 3],
+        )
+        self.assertIn("sah.hub_discord_id = %s", cursor.command)
+        self.assertIn("sv.region_id = %s", cursor.command)
+        self.assertIn("pn.submitter_id = %s", cursor.command)
 
     async def test_store_standings_history_keeps_store_and_player_filters(self):
-        query = await self.run_query(
+        cursor = await self.run_query(
             GetStoreStandingsHistory,
             99,
             SimpleNamespace(discord_id=456),
@@ -117,10 +131,14 @@ class PersonalHistoryRepositoryTests(unittest.IsolatedAsyncioTestCase):
             date(2026, 12, 31),
         )
 
-        self.assertIn("s.discord_id = 456", query)
-        self.assertIn("e.game_id = 1", query)
-        self.assertIn("e.format_id = 2", query)
-        self.assertIn("pn.submitter_id = 99", query)
+        self.assertEqual(
+            cursor.parameters,
+            [99, date(2026, 1, 1), date(2026, 12, 31), 456, 1, 2],
+        )
+        self.assertIn("s.discord_id = %s", cursor.command)
+        self.assertIn("e.game_id = %s", cursor.command)
+        self.assertIn("e.format_id = %s", cursor.command)
+        self.assertIn("pn.submitter_id = %s", cursor.command)
 
 
 if __name__ == "__main__":

@@ -9,21 +9,19 @@ async def AddFormatMap(discord_id: int, format_id: int, channel_id: int) -> bool
         database_connection() as conn,
         conn.cursor() as cur,
     ):
-        command = f"""
+        command = """
         INSERT INTO format_channel_maps
             (discord_id,
             format_id,
             channel_id)
         VALUES
-            ({discord_id},
-            {format_id},
-            {channel_id})
+            (%s, %s, %s)
         ON CONFLICT (discord_id, channel_id) DO UPDATE
-        SET format_id = {format_id}
+        SET format_id = EXCLUDED.format_id
         RETURNING *
         """
 
-        await cur.execute(command)  # type: ignore[arg-type]
+        await cur.execute(command, [discord_id, format_id, channel_id])
         await conn.commit()
         row = await cur.fetchone()
         return bool(row)

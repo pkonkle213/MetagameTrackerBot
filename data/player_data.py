@@ -1,9 +1,8 @@
-from typing import NamedTuple
 from datetime import date
 from psycopg.rows import class_row
 
 from infrastructure.database import database_connection
-from tuple_conversions import Format, Game, Store, League, TopPlayers
+from tuple_conversions import Format, Game, Store, TopPlayers
 
 
 async def GetStats(
@@ -14,6 +13,12 @@ async def GetStats(
     start_date: date,
     end_date: date,
 ):
+    format_filter = "AND e.format_id = %s" if format else ""
+    parameters: list[object] = [user_id]
+    if format:
+        parameters.append(format.id)
+    parameters.extend([game.id, start_date, end_date, discord_id])
+
     async with (
         database_connection() as conn,
         conn.cursor() as cur,
@@ -36,11 +41,11 @@ async def GetStats(
                     INNER JOIN player_names pn ON pn.discord_id = e.discord_id
                     AND upper(pn.player_name) = upper(fs.player_name)
                 WHERE
-                    pn.submitter_id = {user_id}
-                    {f'AND e.format_id = {format.id}' if format else ''}
-                    AND e.game_id = {game.id}
-                    AND e.event_date BETWEEN '{start_date}' AND '{end_date}'
-                    AND e.discord_id = {discord_id}
+                    pn.submitter_id = %s
+                    {format_filter}
+                    AND e.game_id = %s
+                    AND e.event_date BETWEEN %s AND %s
+                    AND e.discord_id = %s
             ),
             ranked AS (
                 (
@@ -87,7 +92,7 @@ async def GetStats(
             ranked
         """
 
-        await cur.execute(command)  # ty:ignore[no-matching-overload]
+        await cur.execute(command, parameters)
         rows = await cur.fetchall()
         return rows
 
@@ -99,6 +104,15 @@ async def GetTopPlayerData(
     start_date: date,
     end_date: date,
 ) -> list[TopPlayers]:
+    format_filter = "AND e.format_id = %s" if format else ""
+    game_filter = "AND e.game_id = %s" if game else ""
+    parameters: list[object] = [start_date, end_date]
+    if format:
+        parameters.append(format.id)
+    if game:
+        parameters.append(game.id)
+    parameters.append(store.discord_id)
+
     async with (
         database_connection() as conn,
         conn.cursor(row_factory=class_row(TopPlayers)) as cur,
@@ -117,10 +131,10 @@ async def GetTopPlayerData(
                     INNER JOIN events e ON fs.event_id = e.id
                     INNER JOIN stores_view s ON e.discord_id = s.discord_id
                 WHERE
-                    e.event_date BETWEEN '{start_date}' AND '{end_date}'
-                    {f"AND e.format_id = {format.id}" if format else ""}
-                    {f"AND e.game_id = {game.id}" if game else ""}
-                    AND s.discord_id = {store.discord_id}
+                    e.event_date BETWEEN %s AND %s
+                    {format_filter}
+                    {game_filter}
+                    AND s.discord_id = %s
             ),
             RANKED AS (
                 SELECT
@@ -165,6 +179,6 @@ async def GetTopPlayerData(
                 )
         """
 
-        await cur.execute(command)
+        await cur.execute(command, parameters)
         rows = await cur.fetchall()
         return rows

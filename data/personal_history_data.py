@@ -15,6 +15,19 @@ async def GetStorePairingsHistory(
     start_date: date,
     end_date: date,
 ) -> list[TupleRow]:
+    game_filter = "AND e.game_id = %s" if game else ""
+    format_filter = "AND e.format_id = %s" if format else ""
+    parameters: list[object] = [
+        user_id,
+        store.discord_id,
+        start_date,
+        end_date,
+    ]
+    if game:
+        parameters.append(game.id)
+    if format:
+        parameters.append(format.id)
+
     async with (
         database_connection() as conn,
         conn.cursor() as cur,
@@ -41,17 +54,17 @@ async def GetStorePairingsHistory(
             INNER JOIN games g ON g.id = e.game_id
             INNER JOIN formats f ON f.id = e.format_id
         WHERE
-            pn.submitter_id = {user_id}
-            AND s.discord_id = {store.discord_id}
-            AND e.event_date BETWEEN '{start_date}' AND '{end_date}'
-            {f"AND e.game_id = {game.id}" if game else ""}
-            {f"AND e.format_id = {format.id}" if format else ""}
+            pn.submitter_id = %s
+            AND s.discord_id = %s
+            AND e.event_date BETWEEN %s AND %s
+            {game_filter}
+            {format_filter}
         ORDER BY
             e.event_date DESC,
             fp.round_number
         """
 
-        await cur.execute(command)  # type: ignore[arg-type]
+        await cur.execute(command, parameters)
         rows = await cur.fetchall()
         return rows
 
@@ -65,6 +78,21 @@ async def GetHubPairingsHistory(
     start_date: date,
     end_date: date,
 ) -> list[TupleRow]:
+    hub_filter = ""
+    game_filter = "AND e.game_id = %s" if game else ""
+    format_filter = "AND e.format_id = %s" if format else ""
+    region_filter = "AND s.region_id = %s" if region else ""
+    parameters: list[object] = [user_id, start_date, end_date]
+    if hub.discord_id != DATAGUILDID:
+        hub_filter = "AND sah.hub_discord_id = %s"
+        parameters.append(hub.discord_id)
+    if game:
+        parameters.append(game.id)
+    if format:
+        parameters.append(format.id)
+    if region:
+        parameters.append(region.id)
+
     async with (
         database_connection() as conn,
         conn.cursor() as cur,
@@ -101,18 +129,18 @@ async def GetHubPairingsHistory(
             AND sah.format_id = e.format_id
             AND sah.region_id = s.region_id
         WHERE
-            pn.submitter_id = {user_id}
-            AND e.event_date BETWEEN '{start_date}' AND '{end_date}'
-            {f"AND sah.hub_discord_id = {hub.discord_id}" if hub.discord_id != DATAGUILDID else ""}
-            {f"AND e.game_id = {game.id}" if game else ""}
-            {f"AND e.format_id = {format.id}" if format else ""}
-            {f"AND s.region_id = {region.id}" if region else ""}
+            pn.submitter_id = %s
+            AND e.event_date BETWEEN %s AND %s
+            {hub_filter}
+            {game_filter}
+            {format_filter}
+            {region_filter}
         ORDER BY
             e.event_date DESC,
             fp.round_number
         """
 
-        await cur.execute(command)  # type: ignore[arg-type]
+        await cur.execute(command, parameters)
         rows = await cur.fetchall()
         return rows
 
@@ -126,6 +154,21 @@ async def GetHubStandingsHistory(
     start_date: date,
     end_date: date,
 ) -> list[TupleRow]:
+    hub_filter = ""
+    game_filter = "AND ev.game_id = %s" if game else ""
+    format_filter = "AND ev.format_id = %s" if format else ""
+    region_filter = "AND sv.region_id = %s" if region else ""
+    parameters: list[object] = [user_id, start_date, end_date]
+    if hub.discord_id != DATAGUILDID:
+        hub_filter = "AND sah.hub_discord_id = %s"
+        parameters.append(hub.discord_id)
+    if game:
+        parameters.append(game.id)
+    if format:
+        parameters.append(format.id)
+    if region:
+        parameters.append(region.id)
+
     async with (
         database_connection() as conn,
         conn.cursor() as cur,
@@ -157,17 +200,17 @@ async def GetHubStandingsHistory(
             LEFT JOIN unique_archetypes ua ON ua.event_id = ev.id
             AND upper(ua.player_name) = upper(fs.player_name)
         WHERE
-            pn.submitter_id = {user_id}
-            AND ev.event_date BETWEEN '{start_date}' AND '{end_date}'
-            {f"AND sah.hub_discord_id = {hub.discord_id}" if hub.discord_id != DATAGUILDID else ""}
-            {f"AND ev.game_id = {game.id}" if game else ""}
-            {f"AND ev.format_id = {format.id}" if format else ""}
-            {f"AND sv.region_id = {region.id}" if region else ""}
+            pn.submitter_id = %s
+            AND ev.event_date BETWEEN %s AND %s
+            {hub_filter}
+            {game_filter}
+            {format_filter}
+            {region_filter}
         ORDER BY
             ev.event_date DESC
         """
 
-        await cur.execute(command)  # type: ignore[arg-type]
+        await cur.execute(command, parameters)
         rows = await cur.fetchall()
         return rows
 
@@ -180,6 +223,19 @@ async def GetStoreStandingsHistory(
     start_date: date,
     end_date: date,
 ) -> list[TupleRow]:
+    game_filter = "AND e.game_id = %s" if game else ""
+    format_filter = "AND e.format_id = %s" if format else ""
+    parameters: list[object] = [
+        user_id,
+        start_date,
+        end_date,
+        store.discord_id,
+    ]
+    if game:
+        parameters.append(game.id)
+    if format:
+        parameters.append(format.id)
+
     async with (
         database_connection() as conn,
         conn.cursor() as cur,
@@ -202,15 +258,15 @@ async def GetStoreStandingsHistory(
             INNER JOIN player_names pn ON pn.discord_id = e.discord_id AND UPPER(pn.player_name) = UPPER(fp.player_name)
             LEFT JOIN unique_archetypes uar ON uar.event_id = e.id AND UPPER(uar.player_name) = UPPER(pn.player_name)
         WHERE
-            pn.submitter_id = {user_id}
-            AND e.event_date BETWEEN '{start_date}' AND '{end_date}'
-            AND s.discord_id = {store.discord_id}
-            {f"AND e.game_id = {game.id}" if game else ""}
-            {f"AND e.format_id = {format.id}" if format else ""}
+            pn.submitter_id = %s
+            AND e.event_date BETWEEN %s AND %s
+            AND s.discord_id = %s
+            {game_filter}
+            {format_filter}
         ORDER BY
             e.event_date DESC
         """
 
-        await cur.execute(command)  # type: ignore[arg-type]
+        await cur.execute(command, parameters)
         rows = await cur.fetchall()
         return rows

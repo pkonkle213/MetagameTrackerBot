@@ -73,6 +73,8 @@ class CatalogRepositoryTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertTrue(result)
         self.assertTrue(connection.committed)
+        self.assertEqual(connection.fake_cursor.parameters, [123, 4, 5])
+        self.assertNotIn("123", connection.fake_cursor.command)
         self.assertIn("ON CONFLICT", connection.fake_cursor.command)
 
     async def test_get_all_games_returns_rows_in_name_order(self):

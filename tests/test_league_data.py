@@ -3,7 +3,6 @@ from datetime import date
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
-from custom_errors import KnownError
 from data.league_data import (
     GetActiveLeagues,
     GetFullLeagueLeaderboard,
@@ -82,12 +81,12 @@ class LeagueRepositoryTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(cursor.parameters, [11, 2, 3])
         self.assertIn("CURRENT_DATE", cursor.command)
 
-    async def test_missing_league_and_player_standing_keep_errors(self):
-        with self.assertRaisesRegex(KnownError, "No league found"):
-            await self.run_query(GetLeague, 7)
+    async def test_missing_league_and_player_standing_return_none(self):
+        result, _ = await self.run_query(GetLeague, 7)
+        self.assertIsNone(result)
 
-        with self.assertRaisesRegex(KnownError, "Unable to find player standing"):
-            await self.run_query(GetPlayerStanding, "SELECT 1", 99)
+        result, _ = await self.run_query(GetPlayerStanding, "SELECT 1", [], 99)
+        self.assertIsNone(result)
 
     async def test_store_and_hub_standing_build_their_scope_queries(self):
         league = SimpleNamespace(id=7)
@@ -99,23 +98,30 @@ class LeagueRepositoryTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(await GetHubPlayerStanding(league, 99), standing)
             hub_query = get_standing.await_args.args[0]
             self.assertIn("hub_league_stores", hub_query)
+            self.assertIn("hls.league_id = %s", hub_query)
+            self.assertEqual(get_standing.await_args.args[1:], ([7], 99))
             get_standing.reset_mock()
 
             self.assertEqual(await GetStorePlayerStanding(league, 99), standing)
             store_query = get_standing.await_args.args[0]
 
-        self.assertIn("e.league_id = 7", store_query)
-        self.assertEqual(get_standing.await_args.args[1], 99)
+        self.assertIn("e.league_id = %s", store_query)
+        self.assertEqual(get_standing.await_args.args[1:], ([7], 99))
 
-    async def test_player_standing_uses_shared_connection_and_returns_row(self):
+    async def test_player_standing_parameterizes_user_id(self):
         standing = SimpleNamespace(rank=1)
         result, cursor = await self.run_query(
-            GetPlayerStanding, "SELECT 'Player' AS player_name", 99, one=standing
+            GetPlayerStanding,
+            "SELECT 'Player' AS player_name",
+            [],
+            99,
+            one=standing,
         )
 
         self.assertEqual(result, standing)
         self.assertIn("SELECT 'Player' AS player_name", cursor.command)
-        self.assertIn("= 99::text", cursor.command)
+        self.assertIn("= %s::text", cursor.command)
+        self.assertEqual(cursor.parameters, [99])
 
     async def test_leaderboard_reads_keep_league_filters(self):
         league = SimpleNamespace(id=7)
@@ -139,14 +145,14 @@ class LeagueRepositoryTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result, rows)
         self.assertEqual(cursor.parameters, [7])
 
-    async def test_league_list_filter_and_empty_result_error(self):
+    async def test_league_list_filter_and_empty_result(self):
         rows = [SimpleNamespace(id=7)]
         result, cursor = await self.run_query(GetLeagues, 11, 2, 3, rows=rows)
         self.assertEqual(result, rows)
         self.assertEqual(cursor.parameters, [11, 2, 3])
 
-        with self.assertRaisesRegex(KnownError, "No leagues found"):
-            await self.run_query(GetLeagues, 11, 2, 3)
+        result, _ = await self.run_query(GetLeagues, 11, 2, 3)
+        self.assertEqual(result, [])
 
     async def test_update_and_insert_keep_values_and_return_ids(self):
         start_date = date(2026, 1, 1)
@@ -167,6 +173,17 @@ class LeagueRepositoryTests(unittest.IsolatedAsyncioTestCase):
             cursor.parameters,
             ["Spring", "Description", start_date, end_date, 8, 99, 7],
         )
+        missing_update_id, _ = await self.run_query(
+            UpdateLeague,
+            7,
+            "Spring",
+            "Description",
+            start_date,
+            end_date,
+            8,
+            99,
+        )
+        self.assertIsNone(missing_update_id)
 
         created_id, cursor = await self.run_query(
             InsertLeague,
@@ -186,6 +203,20 @@ class LeagueRepositoryTests(unittest.IsolatedAsyncioTestCase):
             cursor.parameters,
             ["Spring", "Description", start_date, end_date, 8, 456, 2, 3, 99],
         )
+
+        missing_id, _ = await self.run_query(
+            InsertLeague,
+            "Spring",
+            "Description",
+            start_date,
+            end_date,
+            8,
+            456,
+            2,
+            3,
+            99,
+        )
+        self.assertIsNone(missing_id)
 
 
 if __name__ == "__main__":

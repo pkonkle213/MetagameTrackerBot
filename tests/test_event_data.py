@@ -155,8 +155,10 @@ class EventRepositoryTests(unittest.IsolatedAsyncioTestCase):
             rows=rows,
         )
         self.assertEqual(result, rows)
-        self.assertIn("111 AS store_discord_id", connection.fake_cursor.command)
-        self.assertIn("4 weeks", connection.fake_cursor.command)
+        self.assertEqual(
+            connection.fake_cursor.parameters, [111, None, 3, 4, None, 4, 4]
+        )
+        self.assertIn("make_interval(weeks => %s)", connection.fake_cursor.command)
 
         result, connection = await self.run_query(
             GetEvents,
@@ -169,9 +171,9 @@ class EventRepositoryTests(unittest.IsolatedAsyncioTestCase):
             rows=rows,
         )
         self.assertEqual(result, rows)
-        self.assertIn("222 as hub_discord_id", connection.fake_cursor.command)
-        self.assertIn("5 AS region_id", connection.fake_cursor.command)
-        self.assertIn("2 weeks", connection.fake_cursor.command)
+        self.assertEqual(
+            connection.fake_cursor.parameters, [None, 222, 3, 4, 5, 2, 2]
+        )
 
 
 if __name__ == "__main__":

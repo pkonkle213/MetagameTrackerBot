@@ -48,6 +48,8 @@ async def SelectLeague(
     if objects.store:
         discord_id = objects.store.discord_id
     leagues = await GetLeagues(discord_id, objects.game.id, objects.format.id)
+    if not leagues:
+        raise KnownError("No leagues found")
     modal = LeagueSelector(
         bot,
         objects.store,
@@ -69,9 +71,12 @@ async def FindPlayerStanding(
 ) -> PlayerStanding:
     """Displays the player's standing in a league"""
     if league.store_ids[0]:
-        return await GetHubPlayerStanding(league, user_id)
+        standing = await GetHubPlayerStanding(league, user_id)
     else:
-        return await GetStorePlayerStanding(league, user_id)
+        standing = await GetStorePlayerStanding(league, user_id)
+    if standing is None:
+        raise KnownError("Unable to find player standing")
+    return standing
 
 
 async def LeagueLeaderboard(league: League) -> list[TopPlayers]:

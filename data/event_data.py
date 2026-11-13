@@ -224,15 +224,15 @@ async def GetEvents(
         database_connection() as conn,
         conn.cursor(row_factory=class_row(Event)) as cur,
     ):
-        command = f"""
+        command = """
         WITH
           criteria AS (
             SELECT
-              {store.discord_id if store else "NULL::BIGINT"} AS store_discord_id,
-              {hub.discord_id if hub else "NULL::BIGINT"} as hub_discord_id,
-              {game.id} AS game_id,
-              {format.id} AS format_id,
-              {region.id if region else "NULL::INT"} AS region_id
+              %s::BIGINT AS store_discord_id,
+              %s::BIGINT AS hub_discord_id,
+              %s::INT AS game_id,
+              %s::INT AS format_id,
+              %s::INT AS region_id
           )
         (
           --Store Events
@@ -257,7 +257,7 @@ async def GetEvents(
             AND c.game_id = e.game_id
             AND c.format_id = e.format_id
           WHERE
-            e.event_date >= CURRENT_DATE - INTERVAL '{time_range} weeks'
+            e.event_date >= CURRENT_DATE - make_interval(weeks => %s)
         )
         UNION ALL
         (
@@ -291,7 +291,7 @@ async def GetEvents(
             AND c.format_id = h.format_lock
             AND c.region_id = rcm.region_id
           WHERE
-            e.event_date >= CURRENT_DATE - INTERVAL '{time_range} weeks'
+            e.event_date >= CURRENT_DATE - make_interval(weeks => %s)
         )
         ORDER BY
           event_date DESC
@@ -299,6 +299,17 @@ async def GetEvents(
           25
         """
 
-        await cur.execute(command)  # type: ignore[arg-type]
+        await cur.execute(
+            command,
+            [
+                store.discord_id if store else None,
+                hub.discord_id if hub else None,
+                game.id,
+                format.id,
+                region.id if region else None,
+                time_range,
+                time_range,
+            ],
+        )
         rows = await cur.fetchall()
         return rows

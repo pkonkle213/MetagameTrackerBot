@@ -9,7 +9,7 @@ async def GetWholeMetagame(
     start_date: date,
     end_date: date
 ) -> list[MetagameResult]:
-    criteria = f"""
+    criteria = """
     SELECT
         COALESCE(ua.archetype_played, 'Unknown') AS archetype_played,
         wins,
@@ -22,13 +22,15 @@ async def GetWholeMetagame(
         INNER JOIN events e ON fs.event_id = e.id
         INNER JOIN stores_view s ON e.discord_id = s.discord_id
     WHERE
-        e.event_date BETWEEN '{start_date}' AND '{end_date}'
-        AND e.game_id = {game_id}
-        AND e.format_id = {format_id}
+        e.event_date BETWEEN %s AND %s
+        AND e.game_id = %s
+        AND e.format_id = %s
         AND s.used_for_data = TRUE
     """
 
-    return await GetTheMetagame(criteria)
+    return await GetTheMetagame(
+        criteria, [start_date, end_date, game_id, format_id]
+    )
 
 
 async def RegionLockedMetagame(
@@ -38,7 +40,7 @@ async def RegionLockedMetagame(
     start_date: date,
     end_date: date,
 ) -> list[MetagameResult]:
-    criteria = f"""
+    criteria = """
     SELECT
         COALESCE(ua.archetype_played, 'Unknown') AS archetype_played,
         wins,
@@ -53,12 +55,14 @@ async def RegionLockedMetagame(
         INNER JOIN format_channel_maps fcm ON fcm.format_id = e.format_id
         INNER JOIN hubs_view hv ON hv.region_id = s.region_id
     WHERE
-        e.event_date BETWEEN '{start_date}' AND '{end_date}'
-        AND hv.discord_id = {hub.discord_id}
-        AND fcm.format_id = {format.id}
+        e.event_date BETWEEN %s AND %s
+        AND hv.discord_id = %s
+        AND fcm.format_id = %s
     """
 
-    return await GetTheMetagame(criteria)
+    return await GetTheMetagame(
+        criteria, [start_date, end_date, hub.discord_id, format.id]
+    )
 
 
 async def FormatLockedMetagame(
@@ -69,6 +73,11 @@ async def FormatLockedMetagame(
     start_date: date,
     end_date: date,
 ) -> list[MetagameResult]:
+    region_filter = "AND rcm.region_id = %s" if region else ""
+    parameters: list[object] = [start_date, end_date, hub.discord_id]
+    if region:
+        parameters.append(region.id)
+
     criteria = f"""
     SELECT
         COALESCE(ua.archetype_played, 'Unknown') AS archetype_played,
@@ -84,12 +93,12 @@ async def FormatLockedMetagame(
         INNER JOIN region_channel_maps rcm ON rcm.region_id = s.region_id
         INNER JOIN hubs_view hv ON hv.format_lock = e.format_id
     WHERE
-        e.event_date BETWEEN '{start_date}' AND '{end_date}'
-        AND hv.discord_id = {hub.discord_id}
-        {f"AND rcm.region_id = {region.id}" if region else ""}
+        e.event_date BETWEEN %s AND %s
+        AND hv.discord_id = %s
+        {region_filter}
     """
 
-    return await GetTheMetagame(criteria)
+    return await GetTheMetagame(criteria, parameters)
 
 
 async def StoreMetagame(
@@ -99,7 +108,7 @@ async def StoreMetagame(
     date_start: date,
     date_end: date,
 ) -> list[MetagameResult]:
-    criteria = f"""  
+    criteria = """
     SELECT
         COALESCE(ua.archetype_played, 'Unknown') AS archetype_played,
         wins,
@@ -112,10 +121,13 @@ async def StoreMetagame(
         INNER JOIN events e ON fp.event_id = e.id
         INNER JOIN stores s ON e.discord_id = s.discord_id
     WHERE
-        e.event_date BETWEEN '{date_start}' AND '{date_end}'
-        AND s.discord_id = {store.discord_id}
-        AND e.format_id = {format.id}
-        AND e.game_id = {game.id}
+        e.event_date BETWEEN %s AND %s
+        AND s.discord_id = %s
+        AND e.format_id = %s
+        AND e.game_id = %s
     """
 
-    return await GetTheMetagame(criteria)
+    return await GetTheMetagame(
+        criteria,
+        [date_start, date_end, store.discord_id, format.id, game.id],
+    )

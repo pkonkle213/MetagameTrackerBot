@@ -65,13 +65,24 @@ class EventInputMenuRepositoryTests(unittest.IsolatedAsyncioTestCase):
         )
 
         self.assertEqual(result, rows)
-        self.assertIn("s.discord_id = 11", cursor.command)
-        self.assertIn("e.game_id = 2", cursor.command)
-        self.assertIn("e.format_id = 3", cursor.command)
-        self.assertIn("INTERVAL '4 weeks'", cursor.command)
-        self.assertIn("e.event_type_id = 1", cursor.command)
+        self.assertEqual(cursor.parameters, [11, 2, 3, 4, 1, 1, True, True])
+        self.assertIn("make_interval(weeks => %s)", cursor.command)
+        self.assertIn("e.event_type_id = %s", cursor.command)
         self.assertIn("ORDER BY", cursor.command)
-        self.assertIn("e.event_date DESC", cursor.command)
+        self.assertIn("CASE WHEN %s THEN e.event_date END DESC", cursor.command)
+
+    async def test_previous_events_defaults_keep_created_at_sort_and_no_type_filter(self):
+        result, cursor = await self.run_query(
+            GetPreviousEvents,
+            SimpleNamespace(discord_id=11),
+            SimpleNamespace(id=2),
+            SimpleNamespace(id=3),
+            rows=[],
+        )
+
+        self.assertEqual(result, [])
+        self.assertEqual(cursor.parameters, [11, 2, 3, 2, 0, 0, False, False])
+        self.assertIn("CASE WHEN NOT %s THEN e.created_at END DESC", cursor.command)
 
     async def test_event_types_keeps_discord_game_and_format_parameters(self):
         rows = [EventType(1, "Standard", 4)]

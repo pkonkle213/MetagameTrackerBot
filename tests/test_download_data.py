@@ -15,6 +15,7 @@ class FakeCursor:
     def __init__(self, rows):
         self.rows = rows
         self.command = None
+        self.parameters = None
 
     async def __aenter__(self):
         return self
@@ -24,6 +25,7 @@ class FakeCursor:
 
     async def execute(self, command, parameters=None):
         self.command = command
+        self.parameters = parameters
 
     async def fetchall(self):
         return self.rows
@@ -54,10 +56,10 @@ class DownloadRepositoryTests(unittest.IsolatedAsyncioTestCase):
 
         connect.assert_awaited_once()
         self.assertEqual(result, rows)
-        return connection.fake_cursor.command
+        return connection.fake_cursor
 
     async def test_store_standings_query_keeps_store_context_and_dates(self):
-        command = await self.run_query(
+        cursor = await self.run_query(
             GetStoreStandingData,
             SimpleNamespace(discord_id=123),
             SimpleNamespace(id=4),
@@ -67,13 +69,16 @@ class DownloadRepositoryTests(unittest.IsolatedAsyncioTestCase):
             rows=[object()],
         )
 
-        self.assertIn("e.discord_id = 123", command)
-        self.assertIn("e.game_id = 4", command)
-        self.assertIn("e.format_id = 5", command)
-        self.assertIn("'2026-01-01' AND '2026-12-31'", command)
+        self.assertEqual(
+            cursor.parameters,
+            [123, 4, 5, date(2026, 1, 1), date(2026, 12, 31)],
+        )
+        self.assertIn("e.discord_id = %s", cursor.command)
+        self.assertIn("e.game_id = %s", cursor.command)
+        self.assertIn("e.format_id = %s", cursor.command)
 
     async def test_store_pairings_query_keeps_store_context_and_dates(self):
-        command = await self.run_query(
+        cursor = await self.run_query(
             GetStorePairingData,
             SimpleNamespace(discord_id=123),
             SimpleNamespace(id=4),
@@ -83,13 +88,16 @@ class DownloadRepositoryTests(unittest.IsolatedAsyncioTestCase):
             rows=[object()],
         )
 
-        self.assertIn("s.discord_id = 123", command)
-        self.assertIn("e.game_id = 4", command)
-        self.assertIn("e.format_id = 5", command)
-        self.assertIn("'2026-01-01' AND '2026-12-31'", command)
+        self.assertEqual(
+            cursor.parameters,
+            [123, 4, 5, date(2026, 1, 1), date(2026, 12, 31)],
+        )
+        self.assertIn("s.discord_id = %s", cursor.command)
+        self.assertIn("e.game_id = %s", cursor.command)
+        self.assertIn("e.format_id = %s", cursor.command)
 
     async def test_player_pairings_query_keeps_submitter_filter(self):
-        command = await self.run_query(
+        cursor = await self.run_query(
             GetPlayerPairingData,
             SimpleNamespace(discord_id=123),
             SimpleNamespace(id=4),
@@ -100,12 +108,15 @@ class DownloadRepositoryTests(unittest.IsolatedAsyncioTestCase):
             rows=[object()],
         )
 
-        self.assertIn("pn.submitter_id = 99", command)
-        self.assertIn("s.discord_id = 123", command)
-        self.assertIn("'2026-01-01' AND '2026-12-31'", command)
+        self.assertEqual(
+            cursor.parameters,
+            [123, 99, 4, 5, date(2026, 1, 1), date(2026, 12, 31)],
+        )
+        self.assertIn("pn.submitter_id = %s", cursor.command)
+        self.assertIn("s.discord_id = %s", cursor.command)
 
     async def test_player_standings_query_keeps_submitter_filter(self):
-        command = await self.run_query(
+        cursor = await self.run_query(
             GetPlayerStandingData,
             SimpleNamespace(discord_id=123),
             SimpleNamespace(id=4),
@@ -116,9 +127,28 @@ class DownloadRepositoryTests(unittest.IsolatedAsyncioTestCase):
             rows=[object()],
         )
 
-        self.assertIn("pn.submitter_id = 99", command)
-        self.assertIn("e.discord_id = 123", command)
-        self.assertIn("'2026-01-01' AND '2026-12-31'", command)
+        self.assertEqual(
+            cursor.parameters,
+            [123, 4, 5, date(2026, 1, 1), date(2026, 12, 31), 99],
+        )
+        self.assertIn("pn.submitter_id = %s", cursor.command)
+        self.assertIn("e.discord_id = %s", cursor.command)
+
+    async def test_store_standings_supports_optional_game_and_format(self):
+        cursor = await self.run_query(
+            GetStoreStandingData,
+            SimpleNamespace(discord_id=123),
+            None,
+            None,
+            date(2026, 1, 1),
+            date(2026, 12, 31),
+            rows=[],
+        )
+
+        self.assertEqual(
+            cursor.parameters,
+            [123, date(2026, 1, 1), date(2026, 12, 31)],
+        )
 
 
 if __name__ == "__main__":

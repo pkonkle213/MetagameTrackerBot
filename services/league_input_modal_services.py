@@ -64,7 +64,12 @@ async def CreateLeagueInput(
         format.id,
         user_id,
     )
+    if league_id is None:
+        raise KnownError("Unable to create league")
+
     league = await GetLeague(league_id)
+    if league is None:
+        raise KnownError("No league found with that id")
 
     return league
 
@@ -85,5 +90,10 @@ async def UpdateLeagueInput(
     updated_league_id = await UpdateLeague(
         league_id, league_name, description, date_start, date_end, top_cut_num, user_id
     )
+    if updated_league_id is None:
+        raise KnownError("Unable to update league")
+
     league = await GetLeague(updated_league_id)
+    if league is None:
+        raise KnownError("No league found with that id")
     return league

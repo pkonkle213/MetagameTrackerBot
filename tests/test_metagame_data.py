@@ -66,30 +66,32 @@ class MetagameRepositoryTests(unittest.IsolatedAsyncioTestCase):
     async def test_generic_metagame_query_uses_shared_connection_boundary(self):
         expected = [MetagameResult("Control", 50.0, 60.0)]
         connection = FakeConnection(expected)
-        criteria = "SELECT 'Control' AS archetype_played"
+        criteria = "SELECT %s AS archetype_played"
 
         with patch(
             "infrastructure.database.AsyncConnection.connect",
             new=AsyncMock(return_value=connection),
         ):
-            result = await GetTheMetagame(criteria)
+            result = await GetTheMetagame(criteria, ["Control"])
 
         self.assertEqual(result, expected)
         self.assertIn(criteria, connection.fake_cursor.command)
+        self.assertEqual(connection.fake_cursor.parameters, ["Control"])
 
     async def test_league_metagame_formats_query_and_uses_shared_connection(self):
         expected = [MetagameResult("Control", 50.0, 60.0)]
         connection = FakeConnection(expected)
-        criteria = "SELECT 'Control' AS archetype_played"
+        criteria = "SELECT %s AS archetype_played"
 
         with patch(
             "infrastructure.database.AsyncConnection.connect",
             new=AsyncMock(return_value=connection),
         ):
-            result = await GetLeagueMetagame(criteria)
+            result = await GetLeagueMetagame(criteria, ["Control"])
 
         self.assertEqual(result, expected)
         self.assertIn(criteria, connection.fake_cursor.command)
+        self.assertEqual(connection.fake_cursor.parameters, ["Control"])
 
     async def test_league_scopes_include_the_requested_league_id(self):
         league = League(
@@ -114,13 +116,15 @@ class MetagameRepositoryTests(unittest.IsolatedAsyncioTestCase):
             new=AsyncMock(return_value=[]),
         ) as get_metagame:
             await GetHubLeagueMetagame(league)
-            hub_query = get_metagame.await_args.args[0]
+            hub_query, hub_parameters = get_metagame.await_args.args
             get_metagame.reset_mock()
             await GetStoreLeagueMetagame(league)
-            store_query = get_metagame.await_args.args[0]
+            store_query, store_parameters = get_metagame.await_args.args
 
-        self.assertIn("hls.league_id = 12", hub_query)
-        self.assertIn("e.league_id = 12", store_query)
+        self.assertIn("hls.league_id = %s", hub_query)
+        self.assertIn("e.league_id = %s", store_query)
+        self.assertEqual(hub_parameters, [12])
+        self.assertEqual(store_parameters, [12])
 
 
 if __name__ == "__main__":

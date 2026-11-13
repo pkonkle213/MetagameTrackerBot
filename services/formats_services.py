@@ -11,9 +11,9 @@ async def AddStoreFormatMap(interaction: Interaction, chosen_format: Format) -> 
     if not discord_id or not channel_id:
         raise KnownError("No guild or channel found")
 
-    rows = await AddFormatMap(discord_id, chosen_format.id, channel_id)
-    if rows is None:
-        return "Unable to add game map to database"
+    saved = await AddFormatMap(discord_id, chosen_format.id, channel_id)
+    if not saved:
+        return "Unable to add format map to database"
     try:
         # await SetChannelMessagePermissions(interaction)
         return f"Success! This channel ({interaction.channel}) is now mapped to {chosen_format.format_name.title()}"

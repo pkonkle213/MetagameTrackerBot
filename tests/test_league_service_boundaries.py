@@ -1,0 +1,103 @@
+import unittest
+from datetime import date
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, patch
+
+from custom_errors import KnownError
+from services import league_input_modal_services as input_services
+from services import league_services
+
+
+class LeagueServiceBoundaryTests(unittest.IsolatedAsyncioTestCase):
+    async def test_create_reports_missing_insert_result(self):
+        with (
+            patch.object(
+                input_services,
+                "ValidateLeagueInput",
+                return_value=(date(2026, 1, 1), date(2026, 12, 31), 8),
+            ),
+            patch.object(
+                input_services, "InsertLeague", new=AsyncMock(return_value=None)
+            ),
+        ):
+            with self.assertRaisesRegex(KnownError, "Unable to create league"):
+                await input_services.CreateLeagueInput(
+                    1,
+                    SimpleNamespace(id=2),
+                    SimpleNamespace(id=3),
+                    "League",
+                    "01/01/2026",
+                    "12/31/2026",
+                    "8",
+                    "",
+                    4,
+                )
+
+    async def test_create_reports_missing_created_league(self):
+        with (
+            patch.object(
+                input_services,
+                "ValidateLeagueInput",
+                return_value=(date(2026, 1, 1), date(2026, 12, 31), 8),
+            ),
+            patch.object(input_services, "InsertLeague", new=AsyncMock(return_value=5)),
+            patch.object(input_services, "GetLeague", new=AsyncMock(return_value=None)),
+        ):
+            with self.assertRaisesRegex(KnownError, "No league found"):
+                await input_services.CreateLeagueInput(
+                    1,
+                    SimpleNamespace(id=2),
+                    SimpleNamespace(id=3),
+                    "League",
+                    "01/01/2026",
+                    "12/31/2026",
+                    "8",
+                    "",
+                    4,
+                )
+
+    async def test_update_reports_missing_updated_league(self):
+        with (
+            patch.object(
+                input_services,
+                "ValidateLeagueInput",
+                return_value=(date(2026, 1, 1), date(2026, 12, 31), 8),
+            ),
+            patch.object(
+                input_services, "UpdateLeague", new=AsyncMock(return_value=None)
+            ),
+        ):
+            with self.assertRaisesRegex(KnownError, "Unable to update league"):
+                await input_services.UpdateLeagueInput(
+                    5, "League", "01/01/2026", "12/31/2026", "8", "", 4
+                )
+
+    async def test_select_reports_empty_league_list(self):
+        objects = SimpleNamespace(
+            hub=SimpleNamespace(discord_id=1),
+            store=None,
+            game=SimpleNamespace(id=2),
+            format=SimpleNamespace(id=3),
+        )
+        with (
+            patch.object(league_services, "GetLeagues", new=AsyncMock(return_value=[])),
+            self.assertRaisesRegex(KnownError, "No leagues found"),
+        ):
+            await league_services.SelectLeague(None, None, objects)
+
+    async def test_missing_player_standing_becomes_service_error(self):
+        with (
+            patch.object(
+                league_services,
+                "GetHubPlayerStanding",
+                new=AsyncMock(return_value=None),
+            ),
+            self.assertRaisesRegex(KnownError, "Unable to find player standing"),
+        ):
+            await league_services.FindPlayerStanding(
+                SimpleNamespace(store_ids=[1]), 10, 20
+            )
+
+
+if __name__ == "__main__":
+    unittest.main()

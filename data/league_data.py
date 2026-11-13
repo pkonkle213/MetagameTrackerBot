@@ -1,11 +1,10 @@
-from custom_errors import KnownError
 from datetime import date
 from psycopg.rows import class_row, scalar_row
 from infrastructure.database import database_connection
 from tuple_conversions import League, TopPlayers, PlayerStanding, LeaderboardRace
 
 
-async def GetLeague(league_id: int) -> League:
+async def GetLeague(league_id: int) -> League | None:
     async with (
         database_connection() as conn,
         conn.cursor(row_factory=class_row(League)) as cur,
@@ -17,10 +16,7 @@ async def GetLeague(league_id: int) -> League:
         """
 
         await cur.execute(command, [league_id])
-        row = await cur.fetchone()
-        if not row:
-            raise KnownError("No league found with that id")
-        return row
+        return await cur.fetchone()
 
 
 async def GetActiveLeagues(
@@ -46,8 +42,10 @@ async def GetActiveLeagues(
         return rows
 
 
-async def GetHubPlayerStanding(league: League, user_id: int) -> PlayerStanding:
-    results = f"""
+async def GetHubPlayerStanding(
+    league: League, user_id: int
+) -> PlayerStanding | None:
+    results = """
     SELECT
       INITCAP(fs.player_name) AS player_name,
       e.discord_id,
@@ -62,15 +60,17 @@ async def GetHubPlayerStanding(league: League, user_id: int) -> PlayerStanding:
       AND e.event_date >= l.start_date
       AND e.event_date <= l.end_date
     WHERE
-      hls.league_id = {league.id}
+      hls.league_id = %s
     """
 
-    standing = await GetPlayerStanding(results, user_id)
+    standing = await GetPlayerStanding(results, [league.id], user_id)
     return standing
 
 
-async def GetStorePlayerStanding(league: League, user_id: int) -> PlayerStanding:
-    results = f"""
+async def GetStorePlayerStanding(
+    league: League, user_id: int
+) -> PlayerStanding | None:
+    results = """
     SELECT
       INITCAP(fs.player_name) AS player_name,
       e.discord_id,
@@ -81,14 +81,16 @@ async def GetStorePlayerStanding(league: League, user_id: int) -> PlayerStanding
       full_standings fs
       INNER JOIN events e ON fs.event_id = e.id
     WHERE
-      e.league_id = {league.id}
+      e.league_id = %s
     """
 
-    standing = await GetPlayerStanding(results, user_id)
+    standing = await GetPlayerStanding(results, [league.id], user_id)
     return standing
 
 
-async def GetPlayerStanding(results: str, user_id: int) -> PlayerStanding:
+async def GetPlayerStanding(
+    results: str, result_parameters: list[int], user_id: int
+) -> PlayerStanding | None:
     async with (
         database_connection() as conn,
         conn.cursor(row_factory=class_row(PlayerStanding)) as cur,
@@ -140,14 +142,11 @@ async def GetPlayerStanding(results: str, user_id: int) -> PlayerStanding:
         FROM
           ranked r
         WHERE
-          r.player_name = {user_id}::text          
+          r.player_name = %s::text
         """
 
-        await cur.execute(command)  # type: ignore[arg-type]
-        row = await cur.fetchone()
-        if not row:
-            raise KnownError("Unable to find player standing")
-        return row
+        await cur.execute(command, [*result_parameters, user_id])
+        return await cur.fetchone()
 
 
 async def GetLeaderboardTimeLapse(league: League) -> list[LeaderboardRace]:
@@ -318,10 +317,7 @@ async def GetLeagues(discord_id: int, game_id: int, format_id: int) -> list[Leag
         """
 
         await cur.execute(command, [discord_id, game_id, format_id])
-        rows = await cur.fetchall()
-        if not rows or len(rows) == 0:
-            raise KnownError("No leagues found")
-        return rows
+        return await cur.fetchall()
 
 
 async def UpdateLeague(
@@ -332,7 +328,7 @@ async def UpdateLeague(
     end_date: date,
     top_cut: int,
     user_id: int,
-) -> int:
+) -> int | None:
     async with (
         database_connection() as conn,
         conn.cursor(row_factory=scalar_row) as cur,
@@ -362,10 +358,7 @@ async def UpdateLeague(
         ]
 
         await cur.execute(command, criteria)
-        row = await cur.fetchone()
-        if not row:
-            raise KnownError("Unable to update league")
-        return row
+        return await cur.fetchone()
 
 
 async def InsertLeague(
@@ -378,7 +371,7 @@ async def InsertLeague(
     game_id: int,
     format_id: int,
     user_id: int,
-) -> int:
+) -> int | None:
     async with (
         database_connection() as conn,
         conn.cursor(row_factory=scalar_row) as cur,
@@ -424,8 +417,4 @@ async def InsertLeague(
         ]
 
         await cur.execute(command, criteria)
-        league_id = await cur.fetchone()
-        if not league_id:
-            raise KnownError("Unable to create league")
-
-        return league_id
+        return await cur.fetchone()

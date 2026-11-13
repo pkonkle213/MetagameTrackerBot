@@ -16,7 +16,8 @@ async def GetPreviousEvents(
         database_connection() as conn,
         conn.cursor(row_factory=class_row(Event)) as cur,
     ):
-        command = f"""
+        sort_by_event_date = archetypes or event_type != 0
+        command = """
         SELECT
             e.id,
             e.custom_event_id,
@@ -38,17 +39,30 @@ async def GetPreviousEvents(
             INNER JOIN games g ON g.id = e.game_id
             INNER JOIN formats f ON f.id = e.format_id
         WHERE
-            s.discord_id = {store.discord_id}
-            AND e.game_id = {game.id}
-            AND e.format_id = {format.id}
-            AND e.event_date >= CURRENT_DATE - INTERVAL '{interval} weeks'
-            {f"AND e.event_type_id = {event_type}" if event_type else ""}
+            s.discord_id = %s
+            AND e.game_id = %s
+            AND e.format_id = %s
+            AND e.event_date >= CURRENT_DATE - make_interval(weeks => %s)
+            AND (%s = 0 OR e.event_type_id = %s)
         ORDER BY
-            {"e.event_date DESC" if archetypes or event_type else "e.created_at DESC"}
+            CASE WHEN %s THEN e.event_date END DESC,
+            CASE WHEN NOT %s THEN e.created_at END DESC
         LIMIT 24
         """
 
-        await cur.execute(command)  # type: ignore[arg-type]
+        await cur.execute(
+            command,
+            [
+                store.discord_id,
+                game.id,
+                format.id,
+                interval,
+                event_type,
+                event_type,
+                sort_by_event_date,
+                sort_by_event_date,
+            ],
+        )
         rows = await cur.fetchall()
 
         return rows
