@@ -6,3 +6,4 @@
 - [Homepage pricing scope](homepage-pricing-scope.md) — Advertise player and store subscriptions; do not show hub subscriptions until the user says they are ready.
 - [Subscription billing policy](subscription-billing-policy.md) — Subscription cancellations and refund requests are handled through Stripe.
 - [Store and hub profile updates](store-hub-profile-update-flow.md) — Update both profiles in sequence when a guild has both records.
+- [Event submission defaults](event-submission-defaults.md) — Magic uses Manual, Lorcana uses CSV, Star Wars Unlimited uses Melee; One Piece and Riftbound have no default.

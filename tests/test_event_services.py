@@ -61,11 +61,21 @@ class EventSelectionServiceTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(defaults, ["CSV"])
 
-    def test_unmapped_game_has_no_guessed_submission_default(self):
-        modal = self.submission_modal(GameEnum.OnePiece.value)
+    def test_star_wars_unlimited_defaults_to_melee_submission(self):
+        modal = self.submission_modal(GameEnum.StarWarsUnlimited.value)
         defaults = [option.label for option in modal.data_types if option.default]
 
-        self.assertEqual(defaults, [])
+        self.assertEqual(defaults, ["Melee"])
+
+    def test_one_piece_and_riftbound_have_no_guessed_submission_default(self):
+        for game in (GameEnum.OnePiece, GameEnum.Riftbound):
+            with self.subTest(game=game):
+                modal = self.submission_modal(game.value)
+                defaults = [
+                    option.label for option in modal.data_types if option.default
+                ]
+
+                self.assertEqual(defaults, [])
 
     async def test_confirmation_uses_modal_submission_type_label(self):
         interaction = self.make_interaction()

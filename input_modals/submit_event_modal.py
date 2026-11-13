@@ -16,7 +16,9 @@ from tuple_conversions import (
 DEFAULT_SUBMISSION_TYPE_BY_GAME = {
     GameEnum.Magic.value: DataInputEnum.Manual,
     GameEnum.Lorcana.value: DataInputEnum.CSV,
+    GameEnum.StarWarsUnlimited.value: DataInputEnum.Melee,
 }
+# One Piece and Riftbound intentionally have no preselected method.
 
 
 class SubmitEventModal(discord.ui.Modal, title="Select Event"):
