@@ -2,7 +2,21 @@ import discord
 
 from custom_errors import KnownError
 from services.date_functions import ConvertToDate, GetToday
-from tuple_conversions import Event, EventType, Format, Game, Store, DataInputEnum
+from tuple_conversions import (
+    DataInputEnum,
+    Event,
+    EventType,
+    Format,
+    Game,
+    GameEnum,
+    Store,
+)
+
+
+DEFAULT_SUBMISSION_TYPE_BY_GAME = {
+    GameEnum.Magic.value: DataInputEnum.Manual,
+    GameEnum.Lorcana.value: DataInputEnum.CSV,
+}
 
 
 class SubmitEventModal(discord.ui.Modal, title="Select Event"):
@@ -31,10 +45,14 @@ class SubmitEventModal(discord.ui.Modal, title="Select Event"):
         past_events = SetPastEventsOptions(self.previous_events, default_id)
         list_event_types = SetEventTypes(event_types)
 
-        # TODO: Select the default way to submit data based on the game
+        default_submission_type = DEFAULT_SUBMISSION_TYPE_BY_GAME.get(game.id)
         self.data_types: list[discord.SelectOption] = [
-            discord.SelectOption(label=type.name, value=str(type.value))
-            for type in DataInputEnum
+            discord.SelectOption(
+                label=submission_type.name,
+                value=str(submission_type.value),
+                default=submission_type == default_submission_type,
+            )
+            for submission_type in DataInputEnum
         ]
 
         self.continue_event = discord.ui.Label(

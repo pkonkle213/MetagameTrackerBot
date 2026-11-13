@@ -6,10 +6,19 @@ from unittest.mock import AsyncMock, Mock, patch
 from custom_errors import KnownError
 from input_modals.submit_event_modal import SubmitEventModal
 from services import event_services
-from tuple_conversions import DataInputEnum
+from tuple_conversions import DataInputEnum, GameEnum
 
 
 class EventSelectionServiceTests(unittest.IsolatedAsyncioTestCase):
+    def submission_modal(self, game_id):
+        return SubmitEventModal(
+            SimpleNamespace(discord_id=1),
+            SimpleNamespace(id=game_id),
+            SimpleNamespace(format_name="standard"),
+            [SimpleNamespace(id=1, num_events=0, name="Weekly")],
+            [],
+        )
+
     def make_interaction(self):
         return SimpleNamespace(
             response=SimpleNamespace(send_modal=AsyncMock()),
@@ -39,6 +48,24 @@ class EventSelectionServiceTests(unittest.IsolatedAsyncioTestCase):
                     modal.data_submission_type_name,
                     submission_type.name,
                 )
+
+    def test_magic_defaults_to_manual_submission(self):
+        modal = self.submission_modal(GameEnum.Magic.value)
+        defaults = [option.label for option in modal.data_types if option.default]
+
+        self.assertEqual(defaults, ["Manual"])
+
+    def test_lorcana_defaults_to_csv_submission(self):
+        modal = self.submission_modal(GameEnum.Lorcana.value)
+        defaults = [option.label for option in modal.data_types if option.default]
+
+        self.assertEqual(defaults, ["CSV"])
+
+    def test_unmapped_game_has_no_guessed_submission_default(self):
+        modal = self.submission_modal(GameEnum.OnePiece.value)
+        defaults = [option.label for option in modal.data_types if option.default]
+
+        self.assertEqual(defaults, [])
 
     async def test_confirmation_uses_modal_submission_type_label(self):
         interaction = self.make_interaction()
