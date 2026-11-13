@@ -1,6 +1,7 @@
 from services.submit_archetype_service import OneEventDetails
 from discord import Interaction, User, app_commands
 from discord.ext import commands
+from application.event_data_submission import persist_event_if_new
 from services.event_services import EventForData
 from checks import IsStore, isMTSubmitter, HasRequiredRoles
 from custom_errors import KnownError
@@ -151,9 +152,12 @@ class SubmitDataAndArchetypes(commands.GroupCog, name="submit"):
             await interaction.followup.send("Event canceled!", ephemeral=True)
             return
 
-        if is_new_event:
-            event_id = await CreateEvent(event, interaction.user.id)
-            event = event._replace(id=event_id)
+        event = await persist_event_if_new(
+            event,
+            is_new_event=is_new_event,
+            submitter_id=interaction.user.id,
+            create_event=CreateEvent,
+        )
 
         await SubmitEventDataWorkflow(
             bot=self.bot,
