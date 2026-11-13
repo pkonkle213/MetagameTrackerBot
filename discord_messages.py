@@ -30,23 +30,18 @@ async def MessageChannel(
     try:
         server = bot.get_guild(int(guildId))
         if server is None:
-            print(f"Server {guildId} not found")
             raise KnownError(f"Server {guildId} not found")
         if msg != "":
             channel = server.get_channel(int(channelId))
             if channel is None:
-                print(f"Channel {channelId} not found")
                 raise KnownError(f"Channel {channelId} not found")
             if not isinstance(channel, discord.TextChannel):
                 raise KnownError(f"Channel {channelId} is not a text channel")
 
-            try:
-                if file is None:
-                    await channel.send(f"{msg}")
-                else:
-                    await channel.send(f"{msg}", file=file)
-            except KnownError as ex:
-                print(f"Error sending message to channel {channelId}: {ex}")
+            if file is None:
+                await channel.send(f"{msg}")
+            else:
+                await channel.send(f"{msg}", file=file)
     except KnownError as ex:
         await MessageUser(
             bot, f"A user ran into an error:\n{msg}\nError: {ex}", settings.PHILID

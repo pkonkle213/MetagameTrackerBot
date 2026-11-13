@@ -1,7 +1,10 @@
-from numpy.char import join
+import logging
+from dataclasses import dataclass
+
+from discord.ui import View
 from services.input_services import ConvertInput
 from discord_messages import MessageUser
-from discord import Interaction, Guild, utils, Permissions
+from discord import Forbidden, Guild, Interaction, NotFound, utils
 from discord.ext import commands
 from custom_errors import KnownError
 from data.formats_data import AddFormatMap, GetFormatsByGameId
@@ -14,19 +17,34 @@ from data.store_data import (
     UpdateApprovedHubs,
 )
 from input_modals.store_profile_update import StoreProfileModal
-from input_modals.hub_profile_update import HubProfileModal
+from input_modals.hub_profile_update import (
+    HubProfileContinuationView,
+    HubProfileModal,
+)
 from services.game_mapper_services import GetGameOptions
 from settings import BOTGUILDID, PHILID
-from tuple_conversions import Format, Game, MTBRoles
+from tuple_conversions import Format, Game, Hub, MTBRoles, Store
+
+logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class ProfileUpdateResult:
+    interaction: Interaction
+    message: str
+    view: View | None = None
 
 
 # TODO: Revisit and fix this
-async def UpdateDetails(bot: commands.Bot, interaction: Interaction) -> Interaction:
-    """Updates the store details in the database"""
+async def UpdateDetails(
+    bot: commands.Bot, interaction: Interaction
+) -> ProfileUpdateResult:
+    """Update the registered store and/or hub profile."""
     objects = interaction.extras.get("db_object")
     if not objects or (not objects.store and not objects.hub):
         raise KnownError("No registered discord found")
 
+    active_interaction = interaction
     if objects.store:
         modal = await StoreProfileModal.create(
             bot, objects.store, objects.game, objects.format
@@ -34,88 +52,114 @@ async def UpdateDetails(bot: commands.Bot, interaction: Interaction) -> Interact
         await interaction.response.send_modal(modal)
         await modal.wait()
 
-    if not modal.is_submitted:
-        raise KnownError("Modal not submitted correctly")
-
-    if (
-        await UpdateStore(
-            interaction,
-            objects.store,
-            modal.submitted_store_name,
-            modal.submitted_store_address,
-            modal.submitted_melee_id,
-            modal.submitted_melee_secret,
-        )
-        is None
-    ):
-        raise KnownError(f"Unable to update store: {objects.store.discord_id}")
-
-    if not await UpdateApprovedHubs(
-        objects.store, objects.game, objects.format, modal.submitted_hubs
-    ):
-        raise KnownError("Unable to update approved hubs")
-
-    if objects.hub:
-        modal = HubProfileModal(bot, objects.hub)
-        await interaction.response.send_modal(modal)
-        await modal.wait()
-
         if not modal.is_submitted:
             raise KnownError("Modal not submitted correctly")
 
+        active_interaction = modal.new_interaction
         if (
-            await UpdateHub(
-                interaction,
-                objects.hub.discord_id,
-                modal.submitted_hub_name,
-                modal.submitted_hub_invite,
+            await UpdateStore(
+                active_interaction,
+                objects.store,
+                modal.submitted_store_name,
+                modal.submitted_store_address,
+                modal.submitted_melee_id,
+                modal.submitted_melee_secret,
             )
             is None
         ):
-            raise KnownError(f"Unable to update hub: {objects.hub.discord_id}")
+            raise KnownError(f"Unable to update store: {objects.store.discord_id}")
 
-    return modal.new_interaction
+        if not await UpdateApprovedHubs(
+            objects.store, objects.game, objects.format, modal.submitted_hubs
+        ):
+            raise KnownError("Unable to update approved hubs")
+
+    if objects.hub:
+        if objects.store:
+            return ProfileUpdateResult(
+                active_interaction,
+                "Store profile updated. Continue to update the hub profile.",
+                HubProfileContinuationView(bot, objects.hub, _SaveHubProfile),
+            )
+        return await _UpdateHubProfile(bot, active_interaction, objects.hub)
+
+    return ProfileUpdateResult(active_interaction, "Discord profile updated!")
+
+
+async def _UpdateHubProfile(
+    bot: commands.Bot, interaction: Interaction, hub: Hub
+) -> ProfileUpdateResult:
+    modal = HubProfileModal(bot, hub)
+    await interaction.response.send_modal(modal)
+    await modal.wait()
+
+    if not modal.is_submitted:
+        raise KnownError("Modal not submitted correctly")
+
+    submitted_interaction = modal.new_interaction
+    await _SaveHubProfile(
+        submitted_interaction,
+        hub,
+        modal.submitted_hub_name,
+        modal.submitted_hub_invite,
+    )
+    return ProfileUpdateResult(submitted_interaction, "Discord profile updated!")
+
+
+async def _SaveHubProfile(
+    interaction: Interaction,
+    hub: Hub,
+    hub_name: str,
+    hub_invite: str | None,
+) -> None:
+    if await UpdateHub(interaction, hub.discord_id, hub_name, hub_invite) is None:
+        raise KnownError(f"Unable to update hub: {hub.discord_id}")
 
 
 async def NewStoreRegistration(bot: commands.Bot, guild: Guild) -> list[str]:
     """Goes through steps to register a new store and automap categories and channels"""
     output: list[str] = []
-    # TODO: Define discord_name, owner_name, and owner_id and others here as they're used in multiple places
     try:
-        print("Adding discord to database")
-        add_discord = await AddDiscordToDatabase(guild)
-        if add_discord:
-            output.append("- Discord added to database")
+        logger.info("Adding Discord %s to the database", guild.id)
+        await AddDiscordToDatabase(guild)
+        output.append("- Discord added to database")
 
-        print("Adding store to database")
-        add_store = await AddStoreToDatabase(guild)
-        if add_store:
-            output.append("- Store added to database")
+        logger.info("Adding store %s to the database", guild.id)
+        await AddStoreToDatabase(guild)
+        output.append("- Store added to database")
 
-        print("Mapping categories and channels")
+        logger.info("Mapping categories and channels for guild %s", guild.id)
         mapping_message, mapping_success = await MapCategoriesAndChannels(guild)
         if mapping_success:
             output.append("- Categories and channels automapped:")
             output += mapping_message
         else:
             output.append("- No categories or channels automapped")
+            output += mapping_message
 
-        print("Creating and assigning MTStore role")
+        logger.info("Creating and assigning store role for guild %s", guild.id)
         output += await CreateRole(guild, MTBRoles.MTStore.name)
 
-        print("Creating and assigning MTSubmitter role")
+        logger.info("Creating and assigning submitter role for guild %s", guild.id)
         output += await CreateRole(guild, MTBRoles.MTSubmitter.name)
 
-        print("Assigning Store Owner role in bot guild")
+        logger.info("Assigning Store Owner role for guild %s", guild.id)
         owner = guild.owner
         if owner is None:
-            raise Exception("No owner found")
-        role_assign = await AssignStoreOwnerRoleInBotGuild(bot, owner.id)
+            raise KnownError("No owner found")
+        output.append(await AssignStoreOwnerRoleInBotGuild(bot, owner.id))
         return output
-    except Exception as e:
-        await MessageUser(bot, f"Issue with new store registration: {e}", PHILID)
+    except Exception:
+        logger.exception("Store registration failed for guild %s", guild.id)
+        await MessageUser(
+            bot,
+            f"Issue with new store registration for guild {guild.id}. "
+            "Check the application logs.",
+            PHILID,
+        )
         return [
-            f"Unable to add this discord to my database. Please contact the bot owner."
+            "Store registration could not be completed. "
+            "Please contact the bot owner."
         ]
 
 
@@ -148,7 +192,11 @@ def MatchGame(category_name: str, games: list[Game]) -> Game | None:
 def MatchFormat(channel_name: str, formats: list[Format]) -> Format | None:
     """Matches the channel name to a format"""
     for format in formats:
-        print(f"Checking {format.format_name.lower()} against {channel_name.lower()}")
+        logger.debug(
+            "Checking format %s against channel %s",
+            format.format_name.lower(),
+            channel_name.lower(),
+        )
         if format.format_name.lower() in channel_name.lower():
             return format
 
@@ -160,7 +208,7 @@ async def MapCategoriesAndChannels(guild: Guild) -> tuple[list[str], bool]:
         mapping = False
         games = await GetGameOptions()
         if games is None:
-            raise Exception("No games found to automap")
+            raise KnownError("No games found to automap")
 
         for category in guild.categories:
             game = MatchGame(category.name, games)
@@ -185,9 +233,13 @@ async def MapCategoriesAndChannels(guild: Guild) -> tuple[list[str], bool]:
                                 )
 
         return output, mapping
-    except Exception as e:
-        print("Error received:", e)
-        return [""], False
+    except Exception:
+        logger.exception(
+            "Unable to automap categories and channels for guild %s", guild.id
+        )
+        return [
+            "Automapping failed; please map categories and channels manually."
+        ], False
 
 
 async def CreateRole(guild: Guild, role_name: str) -> list[str]:
@@ -198,23 +250,15 @@ async def CreateRole(guild: Guild, role_name: str) -> list[str]:
     mtsubmitter_role = utils.get(guild.roles, name=role_name)
 
     output: list[str] = []
-    success = ""
     if mtsubmitter_role is None:
         try:
-            bot_member = guild.me
-            print(
-                f"Bot Global Permissions: {bot_member.guild_permissions.manage_roles}"
-            )
             mtsubmitter_role = await guild.create_role(
                 name=role_name,
-                #color=discord.Colour(0xFFCB05) <- Maize
-                #color=discord.Colour(0x00274C) <- Blue
                 reason="Automatic role creation on join",
             )
             output.append(f"- {role_name} role created.")
-            success = True
-        except Exception as e:
-            print("Ran into exception: ", e)
+        except Exception:
+            logger.exception("Unable to create role %s in guild %s", role_name, guild.id)
             output.append(
                 f"- Unable to create {role_name} role. Please create and assign manually."
             )
@@ -222,9 +266,11 @@ async def CreateRole(guild: Guild, role_name: str) -> list[str]:
     try:
         await owner.add_roles(mtsubmitter_role)
         output.append(f"- {role_name} role assigned to owner.")
-        success = True
         return output
-    except Exception as e:
+    except Exception:
+        logger.exception(
+            "Unable to assign role %s to owner in guild %s", role_name, guild.id
+        )
         output.append(
             f"- {role_name} role unable to be assigned to owner. Please assign manually."
         )
@@ -235,14 +281,25 @@ async def AssignStoreOwnerRoleInBotGuild(bot: commands.Bot, owner_id: int) -> st
     """Assigns the Store Owner role to the owner in the bot guild"""
     bot_guild = bot.get_guild(BOTGUILDID)
     if bot_guild is None:
-        return "Bot guild not found"
-    user = await bot_guild.fetch_member(owner_id)
+        return "Store Owner role not assigned: bot guild is unavailable."
+
+    try:
+        user = await bot_guild.fetch_member(owner_id)
+    except NotFound:
+        return "Store Owner role not assigned: owner is not in the bot guild."
+    except Forbidden:
+        logger.exception("Unable to check whether owner %s is in the bot guild", owner_id)
+        return "Store Owner role not assigned: bot cannot access the owner."
 
     if user is None:
-        raise Exception("User not found")
+        return "Store Owner role not assigned: owner is not in the bot guild."
     store_owner_role = utils.find(lambda r: r.name == "Store Owners", bot_guild.roles)
     if store_owner_role is None:
-        raise Exception("Store Owner role not found")
+        return "Store Owner role not assigned: the role is missing from the bot guild."
 
-    await user.add_roles(store_owner_role)
+    try:
+        await user.add_roles(store_owner_role)
+    except Forbidden:
+        logger.exception("Unable to assign Store Owner role to owner %s", owner_id)
+        return "Store Owner role could not be assigned; check the bot's role permissions."
     return "If owner is in the bot's guild, they've been assigned the Store Owner role."

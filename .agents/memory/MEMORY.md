@@ -5,3 +5,4 @@
 - [Post-merge validation](post-merge-validation.md) — A clean merge status does not prove conflict resolutions are valid; run compilation and the full test suite after merges.
 - [Homepage pricing scope](homepage-pricing-scope.md) — Advertise player and store subscriptions; do not show hub subscriptions until the user says they are ready.
 - [Subscription billing policy](subscription-billing-policy.md) — Subscription cancellations and refund requests are handled through Stripe.
+- [Store and hub profile updates](store-hub-profile-update-flow.md) — Update both profiles in sequence when a guild has both records.

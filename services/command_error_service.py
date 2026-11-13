@@ -1,9 +1,12 @@
+import logging
 from discord.ext.commands import Bot
 from custom_errors import KnownError
 from discord_messages import MessageChannel
 from discord import app_commands, Interaction
 from settings import BOTGUILDID, ERRORCHANNELID
 from traceback import format_exception
+
+logger = logging.getLogger(__name__)
 
 
 async def Error(
@@ -25,12 +28,15 @@ async def Error(
             )
         )
         feedback = "Something unexpected went wrong. It's been reported. Please try again in a few hours."
-        await MessageChannel(
-            bot,
-            f"```{error_traceback[:1994]}```",
-            BOTGUILDID,
-            ERRORCHANNELID,
-        )
+        try:
+            await MessageChannel(
+                bot,
+                f"```{error_traceback[:1994]}```",
+                BOTGUILDID,
+                ERRORCHANNELID,
+            )
+        except Exception:
+            logger.exception("Unable to report an unexpected command error")
     try:
         await interaction.response.send_message(feedback, ephemeral=True)
     except Exception:

@@ -1,7 +1,11 @@
+import logging
+
 from psycopg.rows import class_row
 
 from infrastructure.database import database_connection
 from tuple_conversions import Format, Game, Hub, Store
+
+logger = logging.getLogger(__name__)
 
 
 async def GetAllowedStores(hub: Hub, game: Game, format: Format) -> list[Store]:
@@ -54,6 +58,8 @@ async def UpdateAssociatedStores(league_id: int, selected_store_ids: list[int]) 
                     await cur.execute(delete_command, [league_id])
                     await cur.execute(add_command, [league_id, selected_store_ids])
             return True
-        except Exception as e:
-            print("Error:", e)
+        except Exception:
+            logger.exception(
+                "Unable to update associated stores for league %s", league_id
+            )
             return False

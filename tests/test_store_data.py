@@ -217,15 +217,17 @@ class StoreRepositoryTests(unittest.IsolatedAsyncioTestCase):
             "IS NOT DISTINCT FROM", connection.fake_cursor.commands[0]
         )
 
-        result, connection = await self.run_query(
-            UpdateApprovedHubs,
-            store,
-            game,
-            format,
-            [7],
-            fail_on_execute=2,
-        )
+        with self.assertLogs("data.store_data", level="ERROR") as logs:
+            result, connection = await self.run_query(
+                UpdateApprovedHubs,
+                store,
+                game,
+                format,
+                [7],
+                fail_on_execute=2,
+            )
         self.assertFalse(result)
+        self.assertIn("Unable to replace approved hubs", logs.output[0])
         self.assertEqual(connection.transaction_state, "rolled_back")
 
     async def test_delete_store_commits_and_reports_row_presence(self):

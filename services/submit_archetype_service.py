@@ -1,3 +1,5 @@
+import logging
+
 from discord import Interaction
 from discord.ext import commands
 
@@ -21,6 +23,8 @@ from tuple_conversions import (
     PlayerArchetype,
     Store,
 )
+
+logger = logging.getLogger(__name__)
 
 
 async def Moxfield(
@@ -204,8 +208,14 @@ async def CheckEventPercentage(
 
     target_update = min(4, int(percent_reported * 4))
     updates_counted = max(0, target_update - event.last_update)
-    print("target:", target_update)
-    print("counted:", updates_counted)
+    logger.debug(
+        "Calculated event reporting milestone",
+        extra={
+            "event_id": event.id,
+            "target_update": target_update,
+            "updates_counted": updates_counted,
+        },
+    )
 
     if updates_counted:
         for _ in range(updates_counted):

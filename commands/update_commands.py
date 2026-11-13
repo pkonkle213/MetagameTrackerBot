@@ -49,12 +49,11 @@ class UpdateCommands(commands.GroupCog, name="update"):
     async def UpdateProfile(self, interaction: Interaction):
         """Updates all info in the profile of the hub or store"""
         result = await UpdateDetails(self.bot, interaction)
-        if result:
-            await result.followup.send("Discord profile updated!", ephemeral=True)
-        else:
-            await result.followup.send(
-                "Discord profile unable to update.", ephemeral=True
-            )
+        await result.interaction.followup.send(
+            result.message,
+            ephemeral=True,
+            view=result.view,
+        )
 
     @UpdateProfile.error
     @UpdateArchetypes.error

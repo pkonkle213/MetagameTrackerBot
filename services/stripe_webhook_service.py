@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 from decimal import Decimal
+import logging
 
 import stripe
 import discord
@@ -9,6 +10,8 @@ import settings
 from data import payments_data
 from legal_pages import get_legal_page
 import timedposts.automated_paid_users as apu
+
+logger = logging.getLogger(__name__)
 
 
 def _optional_discord_id(value: object) -> int | None:
@@ -52,16 +55,76 @@ async def _send_payment_confirmation_to_channel(
 
         channel_guild_id = getattr(getattr(channel, "guild", None), "id", None)
         if channel_guild_id != settings.PAYMENT_CONFIRMATION_GUILD_ID:
-            print("Stripe confirmation channel is not in the configured guild")
+            logger.error("Stripe confirmation channel is not in the configured guild")
             return
 
         await channel.send(message)
-        print("Stripe payment confirmation sent to configured channel")
-    except Exception as error:
-        print(
-            "Failed to send Stripe payment confirmation to configured channel: "
-            f"{type(error).__name__}"
+        logger.info("Stripe payment confirmation sent to configured channel")
+    except Exception:
+        logger.exception(
+            "Failed to send Stripe payment confirmation to configured channel"
         )
+
+
+async def _update_paid_access(tier: object) -> None:
+    if tier == "store":
+        await apu.UpdatePaidStores()
+    elif tier == "player":
+        await apu.UpdatePaidUsers()
+
+
+async def _send_subscriber_thank_you(
+    bot: discord.Client,
+    discord_user_id: str,
+    discord_user_name: object,
+    tier: str,
+    discord_guild_id: object,
+) -> None:
+    try:
+        user = await bot.fetch_user(int(discord_user_id))
+        await user.send(
+            f"Thank you for subscribing, **{discord_user_name}**!\n\n"
+            "Here's your confirmation:\n"
+            f"> **Tier:** {tier}\n"
+            f"> **Your Discord ID:** `{discord_user_id}`\n"
+            f"> **Server ID:** `{discord_guild_id}`\n\n"
+            "If you have any questions, please reach out to "
+            "metagametrackerbot@gmail.com."
+        )
+        logger.info("Stripe thank-you DM sent to user %s", discord_user_id)
+    except Exception:
+        logger.exception("Failed to send Stripe confirmation DM")
+
+
+def _build_payment_confirmation_message(
+    session: dict,
+    metadata: dict,
+    amount: Decimal | None,
+) -> str:
+    discord_user_id = metadata.get("discord_user_id")
+    discord_user_name = metadata.get("discord_user_name", "Unknown")
+    tier = metadata.get("tier", "Unknown").title()
+    billing_interval = metadata.get("billing_interval")
+    amount_label = f"${amount:.2f}" if amount is not None else "Unknown amount"
+    interval_label = {
+        "month": "Monthly",
+        "year": "Yearly",
+    }.get(billing_interval, "Unknown billing interval")
+    user_label = (
+        f"<@{discord_user_id}> (`{discord_user_id}`)"
+        if isinstance(discord_user_id, str) and discord_user_id.isdigit()
+        else discord_user_name
+    )
+
+    return (
+        "Stripe subscription payment completed\n"
+        f"> **Customer:** {user_label}\n"
+        f"> **Tier:** {tier}\n"
+        f"> **Billing:** {interval_label} ({amount_label} USD)\n"
+        f"> **Discord server ID:** `{metadata.get('discord_guild_id')}`\n"
+        f"> **Checkout session:** `{session.get('id')}`\n"
+        f"> **Subscription:** `{_stripe_object_id(session.get('subscription'))}`"
+    )
 
 
 async def handle_stripe_webhook(
@@ -80,10 +143,10 @@ async def handle_stripe_webhook(
             payload, sig_header, settings.STRIPE_WEBHOOK_SECRET
         ).to_dict()
     except (stripe.SignatureVerificationError, ValueError):
-        print("Invalid Stripe webhook signature")
+        logger.warning("Invalid Stripe webhook signature")
         return web.Response(status=400, text="Invalid signature")
     except stripe.StripeError:
-        print("Unable to validate Stripe webhook")
+        logger.exception("Unable to validate Stripe webhook")
         return web.Response(status=400, text="Invalid webhook")
 
     if event.get("type") == "checkout.session.completed":
@@ -120,50 +183,20 @@ async def handle_stripe_webhook(
         )
 
         if inserted:
-            if metadata.get("tier") == "store":
-                await apu.UpdatePaidStores()
-            elif metadata.get("tier") == "player":
-                await apu.UpdatePaidUsers()
+            await _update_paid_access(metadata.get("tier"))
 
             if isinstance(discord_user_id, str) and discord_user_id.isdigit():
-                try:
-                    user = await bot.fetch_user(int(discord_user_id))
-                    await user.send(
-                        f"Thank you for subscribing, **{discord_user_name}**!\n\n"
-                        "Here's your confirmation:\n"
-                        f"> **Tier:** {tier}\n"
-                        f"> **Your Discord ID:** `{discord_user_id}`\n"
-                        f"> **Server ID:** `{discord_guild_id}`\n\n"
-                        "If you have any questions, please reach out to "
-                        "metagametrackerbot@gmail.com."
-                    )
-                    print(f"Thank-you DM sent to user {discord_user_id}")
-                except Exception as error:
-                    print(
-                        "Failed to send Stripe confirmation DM: "
-                        f"{type(error).__name__}"
-                    )
+                await _send_subscriber_thank_you(
+                    bot,
+                    discord_user_id,
+                    discord_user_name,
+                    tier,
+                    discord_guild_id,
+                )
 
-            amount_label = f"${amount:.2f}" if amount is not None else "Unknown amount"
-            interval_label = {
-                "month": "Monthly",
-                "year": "Yearly",
-            }.get(billing_interval, "Unknown billing interval")
-            user_label = (
-                f"<@{discord_user_id}> (`{discord_user_id}`)"
-                if isinstance(discord_user_id, str) and discord_user_id.isdigit()
-                else discord_user_name
-            )
             await _send_payment_confirmation_to_channel(
                 bot,
-                "Stripe subscription payment completed\n"
-                f"> **Customer:** {user_label}\n"
-                f"> **Tier:** {tier}\n"
-                f"> **Billing:** {interval_label} ({amount_label} USD)\n"
-                f"> **Discord server ID:** `{discord_guild_id}`\n"
-                f"> **Checkout session:** `{session_id}`\n"
-                f"> **Subscription:** "
-                f"`{_stripe_object_id(session.get('subscription'))}`",
+                _build_payment_confirmation_message(session, metadata, amount),
             )
 
     return web.Response(status=200, text="OK")
@@ -204,5 +237,5 @@ async def start_webhook_server(
     await runner.setup()
     site = web.TCPSite(runner, "0.0.0.0", port)
     await site.start()
-    print(f"Health and Stripe webhook server listening on port {port}")
+    logger.info("Health and Stripe webhook server listening on port %s", port)
     return runner

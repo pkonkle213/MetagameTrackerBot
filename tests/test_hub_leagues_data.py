@@ -113,13 +113,17 @@ class HubLeaguesRepositoryTests(unittest.IsolatedAsyncioTestCase):
     async def test_associated_store_insert_failure_rolls_back_delete(self):
         connection = FakeConnection(fail_on_execute=2)
 
-        with patch(
-            "infrastructure.database.AsyncConnection.connect",
-            new=AsyncMock(return_value=connection),
+        with (
+            patch(
+                "infrastructure.database.AsyncConnection.connect",
+                new=AsyncMock(return_value=connection),
+            ),
+            self.assertLogs("data.hub_leagues_data", level="ERROR") as logs,
         ):
             result = await UpdateAssociatedStores(7, [101])
 
         self.assertFalse(result)
+        self.assertIn("Unable to update associated stores", logs.output[0])
         self.assertEqual(connection.transaction_state, "rolled_back")
 
 

@@ -1,7 +1,11 @@
+import logging
+
 from discord import Interaction, Guild, Member
 from infrastructure.database import database_connection
 from psycopg.rows import class_row, scalar_row
 from tuple_conversions import Store, Event, ChannelFormatMapping, Hub, Game, Format
+
+logger = logging.getLogger(__name__)
 
 
 async def GetStoresWithOwners() -> list[Store]:
@@ -103,8 +107,8 @@ async def UpdateApprovedHubs(
                             hubs,
                         ],
                     )
-        except Exception as e:
-            print("Error:", e)
+        except Exception:
+            logger.exception("Unable to replace approved hubs for store %s", store.discord_id)
             return False
         return True
 
