@@ -1,10 +1,7 @@
 from datetime import date
-from typing import NamedTuple
 
-from discord import DMChannel, GroupChannel, Interaction
 from psycopg.rows import kwargs_row
 
-from custom_errors import KnownError
 from infrastructure.database import database_connection
 from tuple_conversions import Format, Game, Hub, Region, Store, InteractionObjects
 
@@ -83,17 +80,11 @@ def interaction_row(
     )
 
 
-async def GetObjectsFromInteraction(
-    interaction: Interaction,
+async def GetInteractionObjects(
+    guild_id: int,
+    category_id: int | None,
+    channel_id: int,
 ) -> InteractionObjects | None:
-    discord_id = interaction.guild_id
-    channel_id = interaction.channel_id
-    if not interaction.channel or isinstance(
-        interaction.channel, (DMChannel, GroupChannel)
-    ):
-        raise KnownError("No channel found")
-    category_id = interaction.channel.category_id
-
     async with (
         database_connection() as conn,
         conn.cursor(row_factory=kwargs_row(interaction_row)) as cur,
@@ -188,6 +179,6 @@ async def GetObjectsFromInteraction(
             LEFT JOIN regions r ON sh.region_id = r.id
         """
 
-        await cur.execute(command, [discord_id, category_id, channel_id])
+        await cur.execute(command, [guild_id, category_id, channel_id])
         row = await cur.fetchone()
         return row

@@ -1,4 +1,3 @@
-from custom_errors import KnownError
 from discord import Interaction, Guild, Member
 from infrastructure.database import database_connection
 from psycopg.rows import class_row, scalar_row
@@ -33,26 +32,12 @@ async def GetStoresWithOwners() -> list[Store]:
 
 async def UpdateHub(
     interaction: Interaction, discord_id: int, hub_name: str, hub_invite: str
-) -> int:
+) -> int | None:
     async with (
         database_connection() as conn,
         conn.cursor(row_factory=scalar_row) as cur,
     ):
-        discord_command = f"""
-        UPDATE discords
-        SET discord_name = %s
-            , owner_id = %s
-            , owner_name = %s
-        WHERE discord_id = %s
-            """
-        guild: Guild = interaction.guild
-        owner: Member = guild.owner
-        await cur.execute(
-            discord_command, [guild.name, guild.owner_id, owner.name, discord_id]
-        )
-        await conn.commit()
-
-        hub_command = f"""
+        hub_command = """
         UPDATE hubs
         SET hub_name = %s
             , invite = %s
@@ -60,48 +45,68 @@ async def UpdateHub(
         RETURNING discord_id
         """
         await cur.execute(hub_command, [hub_name, hub_invite, discord_id])
-        await conn.commit()
         row = await cur.fetchone()
-        if not row:
-            raise Exception(f"Unable to update hub: {discord_id}")
+        if row is None:
+            return None
+
+        discord_command = """
+        UPDATE discords
+        SET discord_name = %s
+            , owner_id = %s
+            , owner_name = %s
+        WHERE discord_id = %s
+        """
+        guild: Guild = interaction.guild
+        owner: Member = guild.owner
+        await cur.execute(
+            discord_command, [guild.name, guild.owner_id, owner.name, discord_id]
+        )
         return row
 
 
 async def UpdateApprovedHubs(
     store: Store, game: Game | None, format: Format | None, hubs: list[int]
 ) -> bool:
-    async with (
-        database_connection() as conn,
-        conn.cursor(row_factory=scalar_row) as cur,
-    ):
-        delete_command = f"""
-        DELETE FROM stores_approved_hubs
-            WHERE store_discord_id = {store.discord_id}
-            AND game_id = {game.id if game else "NULL"}
-            AND format_id = {format.id if format else "NULL"}
-            AND region_id = {store.region_id if store.region_id else "NULL"}
-        """
-
-        insert_command = f"""
-        INSERT INTO stores_approved_hubs (store_discord_id, region_id, game_id, format_id, hub_discord_id)
-        SELECT
-            {store.discord_id},
-            {store.region_id if store.region_id else "NULL"},
-            {game.id if game else "NULL"},
-            {format.id if format else "NULL"},
-            unnest(%s::bigint[])
-        """
-
+    async with database_connection() as conn:
         try:
-            await cur.execute(delete_command)  # type: ignore[arg-type]
-            await conn.commit()
+            async with conn.transaction():
+                async with conn.cursor() as cur:
+                    delete_command = """
+                    DELETE FROM stores_approved_hubs
+                    WHERE store_discord_id = %s
+                        AND game_id IS NOT DISTINCT FROM %s
+                        AND format_id IS NOT DISTINCT FROM %s
+                        AND region_id IS NOT DISTINCT FROM %s
+                    """
+                    await cur.execute(
+                        delete_command,
+                        [
+                            store.discord_id,
+                            game.id if game else None,
+                            format.id if format else None,
+                            store.region_id or None,
+                        ],
+                    )
 
-            await cur.execute(insert_command, [hubs])  # type: ignore[arg-type]
-            await conn.commit()
-            return True
+                    insert_command = """
+                    INSERT INTO stores_approved_hubs
+                        (store_discord_id, region_id, game_id, format_id, hub_discord_id)
+                    SELECT %s, %s, %s, %s, unnest(%s::bigint[])
+                    """
+                    await cur.execute(
+                        insert_command,
+                        [
+                            store.discord_id,
+                            store.region_id or None,
+                            game.id if game else None,
+                            format.id if format else None,
+                            hubs,
+                        ],
+                    )
         except Exception as e:
             print("Error:", e)
             return False
+        return True
 
 
 async def UpdateStore(
@@ -111,47 +116,42 @@ async def UpdateStore(
     store_address: str,
     melee_id: str | None,
     melee_secret: str | None,
-) -> int:
+) -> int | None:
     async with (
         database_connection() as conn,
         conn.cursor(row_factory=scalar_row) as cur,
     ):
-        discord_command = f"""
+        store_command = """
+        UPDATE stores
+        SET store_name = %s
+            , store_address = %s
+            , melee_client_id = %s
+            , melee_client_secret = %s
+        WHERE discord_id = %s
+        RETURNING discord_id
+        """
+
+        await cur.execute(
+            store_command,
+            [store_name, store_address, melee_id, melee_secret, store.discord_id],
+        )
+        row = await cur.fetchone()
+        if row is None:
+            return None
+
+        discord_command = """
         UPDATE discords
         SET discord_name = %s
             , owner_id = %s
             , owner_name = %s
         WHERE discord_id = %s
-            """
+        """
         guild: Guild = interaction.guild
         owner: Member = guild.owner
         await cur.execute(
-            discord_command, [guild.name, guild.owner_id, owner.name, store.discord_id]
+            discord_command,
+            [guild.name, guild.owner_id, owner.name, store.discord_id],
         )
-        await conn.commit()
-
-        store_command = f"""
-        UPDATE stores
-        SET store_name = %s
-            , store_address = %s
-            , melee_client_id = {"%s" if melee_id else "NULL"}
-            , melee_client_secret = {"%s" if melee_secret else "NULL"}
-        WHERE discord_id = %s
-        RETURNING discord_id
-        """
-
-        criteria: list = [store_name, store_address]
-        if melee_id:
-            criteria.append(melee_id)
-        if melee_secret:
-            criteria.append(melee_secret)
-        criteria.append(store.discord_id)
-
-        await cur.execute(store_command, criteria)
-        await conn.commit()
-        row = await cur.fetchone()
-        if not row:
-            raise KnownError(f"Unable to update store: {store.discord_id}")
         return row
 
 
@@ -160,23 +160,23 @@ async def DeleteStore(discord_id: int) -> bool:
         database_connection() as conn,
         conn.cursor() as cur,
     ):
-        command = f"""
+        command = """
         DELETE FROM Stores
-        WHERE discord_id = {discord_id}
+        WHERE discord_id = %s
         RETURNING TRUE
         """
-        await cur.execute(command)
+        await cur.execute(command, [discord_id])
         await conn.commit()
         success = await cur.fetchone()
         return bool(success)
 
 
-async def GetFormatMapByEvent(event: Event) -> ChannelFormatMapping:
+async def GetFormatMapByEvent(event: Event) -> ChannelFormatMapping | None:
     async with (
         database_connection() as conn,
         conn.cursor(row_factory=class_row(ChannelFormatMapping)) as cur,
     ):
-        command = f"""
+        command = """
         SELECT
             discord_id,
             channel_id,
@@ -184,15 +184,12 @@ async def GetFormatMapByEvent(event: Event) -> ChannelFormatMapping:
         FROM
             format_channel_maps fcm
         WHERE
-            fcm.discord_id = {event.discord_id}
-            AND fcm.format_id= {event.format_id}
+            fcm.discord_id = %s
+            AND fcm.format_id = %s
         """
 
-        await cur.execute(command)
-        row = await cur.fetchone()
-        if not row:
-            raise KnownError(f"Unable to find format map for event: {event.id}")
-        return row
+        await cur.execute(command, [event.discord_id, event.format_id])
+        return await cur.fetchone()
 
 
 async def AddDiscord(
@@ -213,18 +210,15 @@ async def AddDiscord(
         criteria = [discord_id, discord_name, owner_id, owner_name]
         await cur.execute(command, criteria + criteria[1:])
         await conn.commit()
-        row = await cur.fetchone()
-        if not row:
-            raise KnownError(f"Unable to add discord: {discord_id}")
-        return row
+        return await cur.fetchone()
 
 
-async def AddStore(discord_id: int) -> int:
+async def AddStore(discord_id: int) -> int | None:
     async with (
         database_connection() as conn,
         conn.cursor(row_factory=scalar_row) as cur,
     ):
-        command = f"""
+        command = """
         INSERT INTO stores (discord_id, used_for_data)
         VALUES (%s, TRUE)
         RETURNING discord_id
@@ -232,13 +226,10 @@ async def AddStore(discord_id: int) -> int:
 
         await cur.execute(command, [discord_id])
         await conn.commit()
-        row = await cur.fetchone()
-        if not row:
-            raise KnownError(f"Unable to add store: {discord_id}")
-        return row
+        return await cur.fetchone()
 
 
-async def GetArchetypeFeed(discord_id: int, game_id: int) -> int:
+async def GetArchetypeFeed(discord_id: int, game_id: int) -> int | None:
     async with (
         database_connection() as conn,
         conn.cursor(row_factory=scalar_row) as cur,
@@ -254,9 +245,4 @@ async def GetArchetypeFeed(discord_id: int, game_id: int) -> int:
         """
 
         await cur.execute(command, [discord_id, game_id])
-        row = await cur.fetchone()
-        if not row:
-            raise KnownError(
-                f"Unable to find archetype submission feed for store: {discord_id}"
-            )
-        return row
+        return await cur.fetchone()

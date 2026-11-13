@@ -37,17 +37,23 @@ async def UpdateDetails(bot: commands.Bot, interaction: Interaction) -> Interact
     if not modal.is_submitted:
         raise KnownError("Modal not submitted correctly")
 
-    result = await UpdateStore(
-        interaction,
-        objects.store,
-        modal.submitted_store_name,
-        modal.submitted_store_address,
-        modal.submitted_melee_id,
-        modal.submitted_melee_secret,
-    )
-    hubs = await UpdateApprovedHubs(
+    if (
+        await UpdateStore(
+            interaction,
+            objects.store,
+            modal.submitted_store_name,
+            modal.submitted_store_address,
+            modal.submitted_melee_id,
+            modal.submitted_melee_secret,
+        )
+        is None
+    ):
+        raise KnownError(f"Unable to update store: {objects.store.discord_id}")
+
+    if not await UpdateApprovedHubs(
         objects.store, objects.game, objects.format, modal.submitted_hubs
-    )
+    ):
+        raise KnownError("Unable to update approved hubs")
 
     if objects.hub:
         modal = HubProfileModal(bot, objects.hub)
@@ -57,12 +63,16 @@ async def UpdateDetails(bot: commands.Bot, interaction: Interaction) -> Interact
         if not modal.is_submitted:
             raise KnownError("Modal not submitted correctly")
 
-        result = await UpdateHub(
-            interaction,
-            objects.hub.discord_id,
-            modal.submitted_hub_name,
-            modal.submitted_hub_invite,
-        )
+        if (
+            await UpdateHub(
+                interaction,
+                objects.hub.discord_id,
+                modal.submitted_hub_name,
+                modal.submitted_hub_invite,
+            )
+            is None
+        ):
+            raise KnownError(f"Unable to update hub: {objects.hub.discord_id}")
 
     return modal.new_interaction
 
@@ -114,13 +124,17 @@ async def AddDiscordToDatabase(guild: Guild) -> str:
     guild_name = ConvertInput(guild.name)
     owner_name = ConvertInput(guild.owner.name) if guild.owner else "Unknown"
     owner_id = guild.owner_id if guild.owner_id else 0
-    await AddDiscord(guild.id, guild.name, owner_id, owner_name)
+    discord_id = await AddDiscord(guild.id, guild.name, owner_id, owner_name)
+    if discord_id is None:
+        raise KnownError(f"Unable to add discord: {guild.id}")
     return "Done"
 
 
 async def AddStoreToDatabase(guild: Guild) -> int:
     """Adds the store to the database"""
     store = await AddStore(guild.id)
+    if store is None:
+        raise KnownError(f"Unable to add store: {guild.id}")
     return store
 
 

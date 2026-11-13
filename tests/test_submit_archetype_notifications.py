@@ -124,5 +124,49 @@ class CheckEventPercentageTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("For player name: Player Two", message)
 
 
+class ArchetypeNotificationRoutingTests(unittest.IsolatedAsyncioTestCase):
+    async def test_missing_format_map_becomes_service_error(self):
+        interaction = SimpleNamespace(
+            followup=SimpleNamespace(send=AsyncMock()),
+            guild_id=123,
+        )
+        event = SimpleNamespace(id=81, event_name="Weekly Event")
+
+        with (
+            patch.object(service, "BuildMessage", return_value="submission"),
+            patch.object(service, "MessageStoreFeed", new=AsyncMock()),
+            patch.object(
+                service,
+                "CheckEventPercentage",
+                new=AsyncMock(return_value=(None, None, 0)),
+            ),
+            patch.object(
+                service, "GetFormatMapByEvent", new=AsyncMock(return_value=None)
+            ),
+        ):
+            with self.assertRaisesRegex(service.KnownError, "format map for event: 81"):
+                await service.NotifyArchetypeSubmission(
+                    object(), interaction, event, [], None, ""
+                )
+
+    async def test_missing_store_feed_uses_fallback_channel(self):
+        bot = object()
+        event = SimpleNamespace(discord_id=123, game_id=4)
+        with (
+            patch.object(
+                service, "GetArchetypeFeed", new=AsyncMock(return_value=None)
+            ),
+            patch.object(service, "MessageChannel", new=AsyncMock()) as send,
+        ):
+            await service.MessageStoreFeed(bot, "message", event)
+
+        send.assert_awaited_once_with(
+            bot,
+            "message",
+            service.settings.BOTGUILDID,
+            service.settings.CLAIMCHANNEL,
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

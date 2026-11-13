@@ -3,8 +3,7 @@ from datetime import date
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
-from custom_errors import KnownError
-from data.interaction_data import GetObjectsFromInteraction, interaction_row
+from data.interaction_data import GetInteractionObjects, interaction_row
 
 
 class FakeCursor:
@@ -42,42 +41,28 @@ class FakeConnection:
 
 
 class InteractionDataTests(unittest.IsolatedAsyncioTestCase):
-    async def test_get_objects_uses_guild_category_and_channel_context(self):
+    async def test_query_uses_guild_category_and_channel_ids(self):
         result_row = SimpleNamespace(store_name="Community Store")
         connection = FakeConnection(result_row)
-        interaction = SimpleNamespace(
-            guild_id=10,
-            channel_id=30,
-            channel=SimpleNamespace(category_id=20),
-        )
 
         with patch(
             "infrastructure.database.AsyncConnection.connect",
             new=AsyncMock(return_value=connection),
         ) as connect:
-            result = await GetObjectsFromInteraction(interaction)
+            result = await GetInteractionObjects(10, 20, 30)
 
         connect.assert_awaited_once()
         self.assertEqual(result, result_row)
         self.assertEqual(connection.fake_cursor.parameters, [10, 20, 30])
 
-    async def test_get_objects_rejects_missing_channel_before_database_access(self):
-        interaction = SimpleNamespace(
-            guild_id=10,
-            channel_id=30,
-            channel=None,
-        )
-
-        with (
-            patch(
-                "infrastructure.database.AsyncConnection.connect",
-                new=AsyncMock(),
-            ) as connect,
-            self.assertRaisesRegex(KnownError, "No channel found"),
+    async def test_query_returns_none_when_context_is_unregistered(self):
+        connection = FakeConnection()
+        with patch(
+            "infrastructure.database.AsyncConnection.connect",
+            new=AsyncMock(return_value=connection),
         ):
-            await GetObjectsFromInteraction(interaction)
-
-        connect.assert_not_awaited()
+            result = await GetInteractionObjects(10, 20, 30)
+        self.assertIsNone(result)
 
     async def test_interaction_row_builds_context_objects_from_selected_fields(self):
         result = interaction_row(

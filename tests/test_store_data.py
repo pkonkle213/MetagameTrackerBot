@@ -2,7 +2,6 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
-from custom_errors import KnownError
 from data.store_data import (
     AddDiscord,
     AddStore,
@@ -47,6 +46,7 @@ class FakeConnection:
     def __init__(self, rows=None, one=None, fail_on_execute=None):
         self.fake_cursor = FakeCursor(rows, one, fail_on_execute)
         self.commit_count = 0
+        self.transaction_state = None
 
     def cursor(self, **kwargs):
         return self.fake_cursor
@@ -59,6 +59,19 @@ class FakeConnection:
 
     async def __aexit__(self, exc_type, exc, traceback):
         return False
+
+    def transaction(self):
+        connection = self
+
+        class FakeTransaction:
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, exc_type, exc, traceback):
+                connection.transaction_state = "rolled_back" if exc_type else "committed"
+                return False
+
+        return FakeTransaction()
 
 
 class StoreRepositoryTests(unittest.IsolatedAsyncioTestCase):
@@ -89,21 +102,20 @@ class StoreRepositoryTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result, 567)
         self.assertEqual(connection.fake_cursor.parameters, [[123, 4]])
 
-        with self.assertRaisesRegex(KnownError, "Unable to find archetype"):
-            await self.run_query(GetArchetypeFeed, 123, 4)
+        result, _ = await self.run_query(GetArchetypeFeed, 123, 4)
+        self.assertIsNone(result)
 
-    async def test_format_map_lookup_keeps_event_filter_and_missing_error(self):
+    async def test_format_map_lookup_parameterizes_event_filters(self):
         event = SimpleNamespace(id=81, discord_id=123, format_id=4)
         mapping = SimpleNamespace(channel_id=456)
         result, connection = await self.run_query(
             GetFormatMapByEvent, event, one=mapping
         )
         self.assertEqual(result, mapping)
-        self.assertIn("fcm.discord_id = 123", connection.fake_cursor.commands[0])
-        self.assertIn("fcm.format_id= 4", connection.fake_cursor.commands[0])
+        self.assertEqual(connection.fake_cursor.parameters, [[123, 4]])
 
-        with self.assertRaisesRegex(KnownError, "Unable to find format map"):
-            await self.run_query(GetFormatMapByEvent, event)
+        result, _ = await self.run_query(GetFormatMapByEvent, event)
+        self.assertIsNone(result)
 
     async def test_discord_and_store_creation_commit_and_return_ids(self):
         result, connection = await self.run_query(
@@ -115,30 +127,56 @@ class StoreRepositoryTests(unittest.IsolatedAsyncioTestCase):
             connection.fake_cursor.parameters,
             [[123, "Guild", 98, "Owner", "Guild", 98, "Owner"]],
         )
+        result, _ = await self.run_query(
+            AddDiscord, 123, "Guild", 98, "Owner"
+        )
+        self.assertIsNone(result)
 
         result, connection = await self.run_query(AddStore, 123, one=123)
         self.assertEqual(result, 123)
         self.assertEqual(connection.fake_cursor.parameters, [[123]])
         self.assertEqual(connection.commit_count, 1)
+        result, _ = await self.run_query(AddStore, 123)
+        self.assertIsNone(result)
 
-    async def test_update_hub_keeps_both_updates_and_commits(self):
+    async def test_update_hub_returns_none_when_hub_is_missing(self):
+        result, connection = await self.run_query(
+            UpdateHub, self.interaction(), 123, "Hub", "https://invite"
+        )
+        self.assertIsNone(result)
+        self.assertEqual(len(connection.fake_cursor.commands), 1)
+
+    async def test_update_hub_updates_records_in_one_connection(self):
         interaction = self.interaction()
         result, connection = await self.run_query(
             UpdateHub, interaction, 123, "Hub", "https://invite", one=123
         )
 
         self.assertEqual(result, 123)
-        self.assertEqual(connection.commit_count, 2)
+        self.assertEqual(connection.commit_count, 0)
         self.assertEqual(len(connection.fake_cursor.commands), 2)
         self.assertEqual(
             connection.fake_cursor.parameters,
             [
-                ["Store Guild", 98, "Owner", 123],
                 ["Hub", "https://invite", 123],
+                ["Store Guild", 98, "Owner", 123],
             ],
         )
 
-    async def test_update_store_keeps_optional_melee_fields_and_commits(self):
+    async def test_update_store_returns_none_when_store_is_missing(self):
+        result, connection = await self.run_query(
+            UpdateStore,
+            self.interaction(),
+            SimpleNamespace(discord_id=123),
+            "Store",
+            "Address",
+            None,
+            None,
+        )
+        self.assertIsNone(result)
+        self.assertEqual(len(connection.fake_cursor.commands), 1)
+
+    async def test_update_store_keeps_optional_melee_fields(self):
         store = SimpleNamespace(discord_id=123)
         result, connection = await self.run_query(
             UpdateStore,
@@ -152,16 +190,16 @@ class StoreRepositoryTests(unittest.IsolatedAsyncioTestCase):
         )
 
         self.assertEqual(result, 123)
-        self.assertEqual(connection.commit_count, 2)
+        self.assertEqual(connection.commit_count, 0)
         self.assertEqual(
             connection.fake_cursor.parameters,
             [
-                ["Store Guild", 98, "Owner", 123],
                 ["Store", "Address", "client", "secret", 123],
+                ["Store Guild", 98, "Owner", 123],
             ],
         )
 
-    async def test_approved_hub_update_keeps_write_sequence_and_failure_result(self):
+    async def test_approved_hub_update_parameterizes_atomic_replace(self):
         store = SimpleNamespace(discord_id=123, region_id=5)
         game = SimpleNamespace(id=4)
         format = SimpleNamespace(id=6)
@@ -170,23 +208,30 @@ class StoreRepositoryTests(unittest.IsolatedAsyncioTestCase):
             UpdateApprovedHubs, store, game, format, [7, 8]
         )
         self.assertTrue(result)
-        self.assertEqual(connection.commit_count, 2)
-        self.assertEqual(connection.fake_cursor.parameters[1], [[7, 8]])
+        self.assertEqual(connection.transaction_state, "committed")
+        self.assertEqual(
+            connection.fake_cursor.parameters,
+            [[123, 4, 6, 5], [123, 5, 4, 6, [7, 8]]],
+        )
+        self.assertIn(
+            "IS NOT DISTINCT FROM", connection.fake_cursor.commands[0]
+        )
 
-        result, _ = await self.run_query(
+        result, connection = await self.run_query(
             UpdateApprovedHubs,
             store,
             game,
             format,
             [7],
-            fail_on_execute=1,
+            fail_on_execute=2,
         )
         self.assertFalse(result)
+        self.assertEqual(connection.transaction_state, "rolled_back")
 
     async def test_delete_store_commits_and_reports_row_presence(self):
         result, connection = await self.run_query(DeleteStore, 123, one=True)
         self.assertTrue(result)
-        self.assertIn("discord_id = 123", connection.fake_cursor.commands[0])
+        self.assertEqual(connection.fake_cursor.parameters, [[123]])
         self.assertEqual(connection.commit_count, 1)
 
         result, _ = await self.run_query(DeleteStore, 123)

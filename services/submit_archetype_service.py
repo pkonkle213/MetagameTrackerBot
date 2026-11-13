@@ -148,6 +148,8 @@ async def NotifyArchetypeSubmission(
     if updates_counted:
         event = event._replace(last_update=event.last_update + updates_counted)
     format_map = await GetFormatMapByEvent(event)
+    if format_map is None:
+        raise KnownError(f"Unable to find format map for event: {event.id}")
     mapped_channel = format_map.channel_id
 
     if public_output:
@@ -166,9 +168,14 @@ async def MessageStoreFeed(bot: commands.Bot, message: str, event: Event) -> Non
     """Message the store feed channel specific to the game"""
     try:
         channel_id = await GetArchetypeFeed(event.discord_id, event.game_id)
-        await MessageChannel(bot, message, event.discord_id, channel_id)
-    except Exception as e:
+    except Exception:
+        channel_id = None
+
+    if channel_id is None:
         await MessageChannel(bot, message, settings.BOTGUILDID, settings.CLAIMCHANNEL)
+        return
+
+    await MessageChannel(bot, message, event.discord_id, channel_id)
 
 
 def BuildMessage(

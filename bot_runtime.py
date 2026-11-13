@@ -14,8 +14,8 @@ from data.command_invocations_data import (
     EnsureCommandInvocationsTable,
     LogCommandInvocation,
 )
-from data.interaction_data import GetObjectsFromInteraction
 from discord_messages import MessageUser
+from services.interaction_context_service import GetObjectsFromInteraction
 from services.extension_loader import load_extensions
 from services.store_services import NewStoreRegistration
 from services.stripe_webhook_service import start_webhook_server
