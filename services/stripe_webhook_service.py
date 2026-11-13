@@ -127,6 +127,62 @@ def _build_payment_confirmation_message(
     )
 
 
+async def _handle_checkout_session_completed(
+    event: dict,
+    bot: discord.Client,
+) -> web.Response:
+    session = event.get("data", {}).get("object", {})
+    if (
+        session.get("mode") != "subscription"
+        or session.get("payment_status") != "paid"
+    ):
+        return web.Response(status=200, text="OK")
+
+    metadata = session.get("metadata") or {}
+    discord_user_id = metadata.get("discord_user_id")
+    discord_guild_id = metadata.get("discord_guild_id")
+    discord_user_name = metadata.get("discord_user_name", "Unknown")
+    tier = metadata.get("tier", "Unknown").title()
+    billing_interval = metadata.get("billing_interval")
+
+    event_id = event.get("id")
+    session_id = session.get("id")
+    if not isinstance(event_id, str) or not isinstance(session_id, str):
+        return web.Response(status=400, text="Invalid checkout event")
+
+    amount = _usd_amount_from_minor_units(session.get("amount_total"))
+    inserted = await payments_data.RecordPayment(
+        discord_id=_optional_discord_id(discord_guild_id),
+        user_id=_optional_discord_id(discord_user_id),
+        payment_date=_stripe_event_datetime(event.get("created")),
+        amount=amount,
+        checkout_session_id=session_id,
+        subscription_id=_stripe_object_id(session.get("subscription")),
+        subscription_level=metadata.get("tier"),
+        billing_interval=billing_interval,
+        stripe_event_id=event_id,
+    )
+
+    if inserted:
+        await _update_paid_access(metadata.get("tier"))
+
+        if isinstance(discord_user_id, str) and discord_user_id.isdigit():
+            await _send_subscriber_thank_you(
+                bot,
+                discord_user_id,
+                discord_user_name,
+                tier,
+                discord_guild_id,
+            )
+
+        await _send_payment_confirmation_to_channel(
+            bot,
+            _build_payment_confirmation_message(session, metadata, amount),
+        )
+
+    return web.Response(status=200, text="OK")
+
+
 async def handle_stripe_webhook(
     request: web.Request, bot: discord.Client
 ) -> web.Response:
@@ -150,54 +206,7 @@ async def handle_stripe_webhook(
         return web.Response(status=400, text="Invalid webhook")
 
     if event.get("type") == "checkout.session.completed":
-        session = event.get("data", {}).get("object", {})
-        if (
-            session.get("mode") != "subscription"
-            or session.get("payment_status") != "paid"
-        ):
-            return web.Response(status=200, text="OK")
-
-        metadata = session.get("metadata") or {}
-        discord_user_id = metadata.get("discord_user_id")
-        discord_guild_id = metadata.get("discord_guild_id")
-        discord_user_name = metadata.get("discord_user_name", "Unknown")
-        tier = metadata.get("tier", "Unknown").title()
-        billing_interval = metadata.get("billing_interval")
-
-        event_id = event.get("id")
-        session_id = session.get("id")
-        if not isinstance(event_id, str) or not isinstance(session_id, str):
-            return web.Response(status=400, text="Invalid checkout event")
-
-        amount = _usd_amount_from_minor_units(session.get("amount_total"))
-        inserted = await payments_data.RecordPayment(
-            discord_id=_optional_discord_id(discord_guild_id),
-            user_id=_optional_discord_id(discord_user_id),
-            payment_date=_stripe_event_datetime(event.get("created")),
-            amount=amount,
-            checkout_session_id=session_id,
-            subscription_id=_stripe_object_id(session.get("subscription")),
-            subscription_level=metadata.get("tier"),
-            billing_interval=billing_interval,
-            stripe_event_id=event_id,
-        )
-
-        if inserted:
-            await _update_paid_access(metadata.get("tier"))
-
-            if isinstance(discord_user_id, str) and discord_user_id.isdigit():
-                await _send_subscriber_thank_you(
-                    bot,
-                    discord_user_id,
-                    discord_user_name,
-                    tier,
-                    discord_guild_id,
-                )
-
-            await _send_payment_confirmation_to_channel(
-                bot,
-                _build_payment_confirmation_message(session, metadata, amount),
-            )
+        return await _handle_checkout_session_completed(event, bot)
 
     return web.Response(status=200, text="OK")
 
