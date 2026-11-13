@@ -89,6 +89,36 @@ async def SelectEvent(
     return event, confirmation.interaction
 
 
+async def ConfirmArchetypeBatch(
+    interaction: Interaction,
+    new_archetypes: list[PlayerArchetype],
+) -> Interaction | None:
+    confirmation = ConfirmEvent()
+    if new_archetypes:
+        output = BuildTableOutput(
+            "Please confirm the new archetypes:",
+            ["Name", "Archetype"],
+            new_archetypes,
+        )
+        for message in output:
+            await interaction.followup.send(message, ephemeral=True)
+        prompt = "Are these correct?"
+    else:
+        prompt = "No archetype changes were made in this batch. Continue?"
+
+    await interaction.followup.send(prompt, view=confirmation, ephemeral=True)
+    await confirmation.wait()
+
+    if confirmation.action == ViewButtonEnum.Cancel.value:
+        return None
+    if confirmation.action != ViewButtonEnum.Continue.value:
+        raise KnownError("Archetype batch confirmation timed out.")
+    if confirmation.interaction is None:
+        raise KnownError("Archetype batch confirmation was not received.")
+
+    return confirmation.interaction
+
+
 async def SubmitArchetypeBatch(
     interaction: Interaction,
     active_interaction: Interaction,
@@ -109,28 +139,11 @@ async def SubmitArchetypeBatch(
     if modal.interaction is None:
         raise KnownError("Archetype batch was not submitted.")
 
-    confirmation = ConfirmEvent()
-    if modal.new_archetypes:
-        output = BuildTableOutput(
-            "Please confirm the new archetypes:",
-            ["Name", "Archetype"],
-            modal.new_archetypes,
-        )
-        for message in output:
-            await interaction.followup.send(message, ephemeral=True)
-        prompt = "Are these correct?"
-    else:
-        prompt = "No archetype changes were made in this batch. Continue?"
-
-    await interaction.followup.send(prompt, view=confirmation, ephemeral=True)
-    await confirmation.wait()
-
-    if confirmation.action == ViewButtonEnum.Cancel.value:
+    next_interaction = await ConfirmArchetypeBatch(
+        interaction, modal.new_archetypes
+    )
+    if next_interaction is None:
         return None
-    if confirmation.action != ViewButtonEnum.Continue.value:
-        raise KnownError("Archetype batch confirmation timed out.")
-    if confirmation.interaction is None:
-        raise KnownError("Archetype batch confirmation was not received.")
 
     if modal.new_archetypes:
         await BulkAddArchetypes(
@@ -146,12 +159,12 @@ async def SubmitArchetypeBatch(
     if remaining_players:
         return await SubmitArchetypeBatch(
             interaction,
-            confirmation.interaction,
+            next_interaction,
             event,
             remaining_players,
             submitted_archetypes,
         )
 
     # The final Continue click has no next modal to acknowledge its interaction.
-    await confirmation.interaction.response.defer(ephemeral=True)
-    return confirmation.interaction
+    await next_interaction.response.defer(ephemeral=True)
+    return next_interaction

@@ -2,6 +2,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
+from custom_errors import KnownError
 from input_modals.mass_archetype_modal import MassArchetypeSubmit
 from services import mass_archetype_workflow as workflow
 from tuple_conversions import PlayerArchetype, ViewButtonEnum
@@ -21,6 +22,26 @@ def make_interaction():
 
 
 class MassArchetypeWorkflowTests(unittest.IsolatedAsyncioTestCase):
+    async def test_batch_confirmation_timeout_is_a_known_error(self):
+        interaction = make_interaction()
+        confirmation = SimpleNamespace(
+            action=None,
+            interaction=None,
+            wait=AsyncMock(),
+        )
+
+        with patch.object(workflow, "ConfirmEvent", return_value=confirmation):
+            with self.assertRaisesRegex(
+                KnownError, "Archetype batch confirmation timed out"
+            ):
+                await workflow.ConfirmArchetypeBatch(interaction, [])
+
+        interaction.followup.send.assert_awaited_once_with(
+            "No archetype changes were made in this batch. Continue?",
+            view=confirmation,
+            ephemeral=True,
+        )
+
     async def test_mass_modal_uses_five_minute_timeout(self):
         modal = MassArchetypeSubmit([])
 
