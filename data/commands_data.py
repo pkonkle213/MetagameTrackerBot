@@ -1,102 +1,109 @@
-from custom_errors import KnownError
+from dataclasses import dataclass
+
 from infrastructure.database import database_connection
 
 
-async def GetHereCommands(
-    is_store: bool,
-    is_hub: bool,
-    is_game: bool,
-    is_format: bool,
-    is_region: bool,
-    user_is_submitter: bool,
-    user_is_store: bool,
-    user_is_paid: bool,
-    store_is_paid: bool,
-    hub_is_paid: bool,
-):
+@dataclass(frozen=True)
+class CommandAccessContext:
+    is_store: bool
+    is_hub: bool
+    has_game: bool
+    has_format: bool
+    user_is_submitter: bool
+    user_is_store: bool
+    user_is_paid: bool
+    store_is_paid: bool
+    hub_is_paid: bool
+
+
+async def _get_commands(
+    context: CommandAccessContext,
+    select_columns: str,
+    *,
+    filter_paid_access: bool,
+) -> list[tuple[str, str | None]]:
+    paid_filters = (
+        """
+            AND requires_paid_user <= %s
+            AND requires_paid_store <= %s
+            AND requires_paid_hub <= %s
+        """
+        if filter_paid_access
+        else ""
+    )
+    command = f"""
+        SELECT
+            {select_columns}
+        FROM
+            commands
+        WHERE
+            is_enabled = TRUE
+            AND CASE
+                WHEN %s THEN store_use = TRUE
+                WHEN %s THEN hub_use = TRUE
+                ELSE TRUE
+            END
+            AND requires_game <= %s
+            AND requires_format <= %s
+            AND requires_mtstore_role <= %s
+            AND requires_mtsubmitter_role <= %s
+            {paid_filters}
+        ORDER BY
+            sort_order
+    """
+    parameters = [
+        context.is_store,
+        context.is_hub,
+        context.has_game,
+        context.has_format,
+        context.user_is_store,
+        context.user_is_submitter,
+    ]
+    if filter_paid_access:
+        parameters.extend(
+            [context.user_is_paid, context.store_is_paid, context.hub_is_paid]
+        )
+
     async with (
         database_connection() as conn,
         conn.cursor() as cur,
     ):
-        command = f"""
-        SELECT
-          CASE
-            WHEN command_group IS NULL THEN '/' || command_name
-            ELSE '/' || command_group || ' ' || command_name
-          END AS command_invoke,
-          CASE
-            WHEN requires_paid_user THEN 'Requires paid user'
-            WHEN requires_paid_store THEN 'Requires paid store'
-            WHEN requires_paid_hub THEN 'Requires paid hub'
-            ELSE ' '
-          END AS requirement
-        FROM
-          commands
-        WHERE
-            is_enabled = TRUE
-            AND CASE
-            WHEN {is_store} THEN store_use = TRUE
-            WHEN {is_hub} THEN hub_use = TRUE
-            ELSE TRUE END
-            AND requires_game <= {is_game}
-            AND requires_format <= {is_format}
-            AND requires_mtstore_role <= {user_is_store}
-            AND requires_mtsubmitter_role <= {user_is_submitter}
-        ORDER BY
-          sort_order
-        """
+        await cur.execute(command, parameters)
+        return await cur.fetchall()
 
-        await cur.execute(command)  # ty:ignore[no-matching-overload]
-        rows = await cur.fetchall()
-        if len(rows) == 0:
-            raise KnownError("No commands found for this channel")
-        return rows
+
+async def GetHereCommands(
+    context: CommandAccessContext,
+) -> list[tuple[str, str | None]]:
+    return await _get_commands(
+        context,
+        """
+            CASE
+                WHEN command_group IS NULL THEN '/' || command_name
+                ELSE '/' || command_group || ' ' || command_name
+            END AS command_invoke,
+            CASE
+                WHEN requires_paid_user THEN 'Requires paid user'
+                WHEN requires_paid_store THEN 'Requires paid store'
+                WHEN requires_paid_hub THEN 'Requires paid hub'
+                ELSE ' '
+            END AS requirement
+        """,
+        filter_paid_access=False,
+    )
 
 
 async def GetUserCommands(
-    is_store: bool,
-    is_hub: bool,
-    is_game: bool,
-    is_format: bool,
-    is_region: bool,
-    user_is_submitter: bool,
-    user_is_store: bool,
-    user_is_paid: bool,
-    store_is_paid: bool,
-    hub_is_paid: bool,
-):
-    async with (
-        database_connection() as conn,
-        conn.cursor() as cur,
-    ):
-        command = f"""
-        SELECT
-          CASE
-            WHEN command_group IS NULL THEN '/' || command_name
-            ELSE '/' || command_group || ' ' || command_name
-          END AS command_invoke,
-          description
-        FROM
-          commands
-        WHERE
-            is_enabled = TRUE
-            AND CASE
-            WHEN {is_store} THEN store_use = TRUE
-            WHEN {is_hub} THEN hub_use = TRUE
-            ELSE TRUE END
-            AND requires_game <= {is_game}
-            AND requires_format <= {is_format}
-            AND requires_mtstore_role <= {user_is_store}
-            AND requires_mtsubmitter_role <= {user_is_submitter}
-            AND requires_paid_user <= {user_is_paid}
-            AND requires_paid_store <= {store_is_paid}
-            AND requires_paid_hub <= {hub_is_paid}
-        ORDER BY
-          sort_order
+    context: CommandAccessContext,
+) -> list[tuple[str, str | None]]:
+    return await _get_commands(
+        context,
         """
-
-        await cur.execute(command)  # ty:ignore[no-matching-overload]
-        rows = await cur.fetchall()
-        if len(rows) == 0:
-            raise KnownError("No commands found for this channel")
-        return rows
+            CASE
+                WHEN command_group IS NULL THEN '/' || command_name
+                ELSE '/' || command_group || ' ' || command_name
+            END AS command_invoke,
+            description
+        """,
+        filter_paid_access=True,
+    )

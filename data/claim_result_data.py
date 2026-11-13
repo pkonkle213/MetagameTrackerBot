@@ -1,13 +1,11 @@
-from psycopg import AsyncConnection
 from psycopg.rows import scalar_row
 
-from custom_errors import KnownError
-from settings import DATABASE_URL
+from infrastructure.database import database_connection
 
 
-async def GetEventReportedPercentage(event_id: int) -> float:
+async def GetEventReportedPercentage(event_id: int) -> float | None:
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor(row_factory=scalar_row) as cur,
     ):
         command = """
@@ -26,15 +24,12 @@ async def GetEventReportedPercentage(event_id: int) -> float:
         """
 
         await cur.execute(command, [event_id])
-        row = await cur.fetchone()
-        if not row:
-            raise KnownError(f"Unable to get event {event_id}'s reported percentage")
-        return row
+        return await cur.fetchone()
 
 
-async def UpdateEvent(event_id: int, update_target:int):
+async def UpdateEvent(event_id: int, update_target: int) -> int | None:
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor(row_factory=scalar_row) as cur,
     ):
         command = """
@@ -46,6 +41,4 @@ async def UpdateEvent(event_id: int, update_target:int):
 
         await cur.execute(command, [update_target, event_id])
         await conn.commit()
-        row = await cur.fetchone()
-        if not row:
-            raise KnownError(f"Unable to update event {event_id}")
+        return await cur.fetchone()

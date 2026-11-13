@@ -1,16 +1,16 @@
-from psycopg import AsyncConnection
 from psycopg.rows import class_row
 
-from settings import DATABASE_URL, DATAGUILDID
+from infrastructure.database import database_connection
+from settings import DATAGUILDID
 from tuple_conversions import Format, HubInvite, Store
 
 
 async def GetConnectedHubsInvites(store: Store, format: Format) -> list[HubInvite]:
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor(row_factory=class_row(HubInvite)) as cur,
     ):
-        command = f"""
+        command = """
         (
             SELECT
             h.hub_name,
@@ -18,7 +18,7 @@ async def GetConnectedHubsInvites(store: Store, format: Format) -> list[HubInvit
             FROM
             hubs_view h
             WHERE
-            h.discord_id = {DATAGUILDID}
+            h.discord_id = %s
         )
         UNION ALL
         (
@@ -29,8 +29,8 @@ async def GetConnectedHubsInvites(store: Store, format: Format) -> list[HubInvit
             hubs_view h
             INNER JOIN format_channel_maps fcm ON fcm.discord_id = h.discord_id
             WHERE
-            h.region_id = {store.region_id}
-            AND fcm.format_id = {format.id}
+            h.region_id = %s
+            AND fcm.format_id = %s
         )
         UNION ALL
         (
@@ -41,11 +41,14 @@ async def GetConnectedHubsInvites(store: Store, format: Format) -> list[HubInvit
             hubs_view h
             INNER JOIN region_channel_maps rcm ON rcm.discord_id = h.discord_id
             WHERE
-            rcm.region_id = {store.region_id}
-            AND h.format_lock = {format.id}
+            rcm.region_id = %s
+            AND h.format_lock = %s
         )
         """
 
-        await cur.execute(command)  # type: ignore[arg-type]
+        await cur.execute(
+            command,
+            [DATAGUILDID, store.region_id, format.id, store.region_id, format.id],
+        )
         rows = await cur.fetchall()
         return rows

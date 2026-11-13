@@ -32,7 +32,7 @@ class CheckEventPercentageTests(unittest.IsolatedAsyncioTestCase):
                 "GetEventReportedPercentage",
                 new=AsyncMock(return_value=0.76),
             ),
-            patch.object(service, "UpdateEvent", new=AsyncMock()) as update,
+            patch.object(service, "UpdateEvent", new=AsyncMock(return_value=1)) as update,
         ):
             public_output, full_event, updates_counted = (
                 await service.CheckEventPercentage(event)
@@ -42,6 +42,68 @@ class CheckEventPercentageTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(update.await_count, 3)
         self.assertIn("76% reported", public_output)
         self.assertIsNone(full_event)
+
+    async def test_missing_percentage_raises_known_error_in_service(self):
+        event = Event(
+            1,
+            None,
+            None,
+            2,
+            date(2026, 11, 4),
+            1,
+            1,
+            0,
+            1,
+            "Weekly Event",
+            1,
+            5,
+            None,
+            False,
+        )
+
+        with (
+            patch.object(
+                service,
+                "GetEventReportedPercentage",
+                new=AsyncMock(return_value=None),
+            ),
+            self.assertRaisesRegex(
+                service.KnownError,
+                "Unable to get event 1's reported percentage",
+            ),
+        ):
+            await service.CheckEventPercentage(event)
+
+    async def test_missing_event_update_raises_known_error_in_service(self):
+        event = Event(
+            1,
+            None,
+            None,
+            2,
+            date(2026, 11, 4),
+            1,
+            1,
+            0,
+            1,
+            "Weekly Event",
+            1,
+            5,
+            None,
+            False,
+        )
+
+        with (
+            patch.object(
+                service,
+                "GetEventReportedPercentage",
+                new=AsyncMock(return_value=0.76),
+            ),
+            patch.object(
+                service, "UpdateEvent", new=AsyncMock(return_value=None)
+            ),
+            self.assertRaisesRegex(service.KnownError, "Unable to update event 1"),
+        ):
+            await service.CheckEventPercentage(event)
 
     def test_build_message_includes_every_submitted_archetype(self):
         interaction = SimpleNamespace(

@@ -7,9 +7,9 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from discord import File
-from psycopg import AsyncConnection, sql
+from psycopg import sql
 
-from settings import DATABASE_URL
+from infrastructure.database import database_connection
 
 
 # Keep each ZIP comfortably below Discord's standard upload limit, even when
@@ -150,7 +150,7 @@ class DatabaseExport:
         self.files: list[File] = []
         try:
             for path in archive_paths:
-                self.files.append(File(fp=open(path, "rb"), filename=Path(path).name))
+                self.files.append(File(fp=path, filename=Path(path).name))
         except Exception:
             self.close()
             raise
@@ -171,7 +171,7 @@ async def DatabaseCommandsDownload() -> DatabaseExport:
     temporary_directory = TemporaryDirectory(prefix="database-export-")
     builder = _ArchiveBuilder(temporary_directory.name)
     try:
-        async with await AsyncConnection.connect(DATABASE_URL) as conn:
+        async with database_connection() as conn:
             async with conn.cursor() as catalog_cursor:
                 await catalog_cursor.execute(
                     """

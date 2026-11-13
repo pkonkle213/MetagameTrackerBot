@@ -1,10 +1,6 @@
-from datetime import date, timedelta
-
-from psycopg import AsyncConnection
 from psycopg.rows import class_row, scalar_row
 
-from custom_errors import KnownError
-from settings import DATABASE_URL
+from infrastructure.database import database_connection
 from tuple_conversions import Format, Game, LastArchetype, Store, TopDeck
 
 
@@ -12,7 +8,7 @@ async def GetAttendanceRate(
     user_id: int, store: Store, game: Game, format: Format
 ) -> float:
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor(row_factory=scalar_row) as cur,
     ):
         command = """
@@ -57,16 +53,16 @@ async def GetAttendanceRate(
 
         await cur.execute(command, [store.discord_id, game.id, format.id, user_id])
         attendance = await cur.fetchone()
-        if not attendance:
+        if attendance is None:
             return 0.0
         return attendance
 
 
 async def GetWinPercentage(
     user_id: int, store: Store, game: Game, format: Format
-) -> float:
+) -> float | None:
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor(row_factory=scalar_row) as cur,
     ):
         command = """
@@ -95,16 +91,14 @@ async def GetWinPercentage(
         )
 
         row = await cur.fetchone()
-        if not row:
-            raise KnownError("This person has not played any games in this format")
         return row
 
 
 async def GetLastArchetype(
     user_id: int, store: Store, game: Game, format: Format
-) -> LastArchetype:
+) -> LastArchetype | None:
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor(row_factory=class_row(LastArchetype)) as cur,
     ):
         command = """
@@ -127,17 +121,14 @@ async def GetLastArchetype(
         """
 
         await cur.execute(command, [store.discord_id, user_id, format.id, game.id])
-        row = await cur.fetchone()
-        if not row:
-            raise KnownError("This person has not played any games in this format")
-        return row
+        return await cur.fetchone()
 
 
 async def GetMostPlayed(
     user_id: int, store: Store, game: Game, format: Format
 ) -> list[TopDeck]:
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor(row_factory=class_row(TopDeck)) as cur,
     ):
         command = """

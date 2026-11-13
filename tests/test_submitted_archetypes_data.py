@@ -47,7 +47,7 @@ class GetSubmittedArchetypesTests(unittest.IsolatedAsyncioTestCase):
         connection.fake_cursor.rows = expected_rows
 
         with patch(
-            "data.submitted_archetypes_data.AsyncConnection.connect",
+            "infrastructure.database.AsyncConnection.connect",
             new=AsyncMock(return_value=connection),
         ):
             rows = await GetSubmittedArchetypes(
@@ -72,7 +72,7 @@ class GetSubmittedArchetypesTests(unittest.IsolatedAsyncioTestCase):
         connection = FakeConnection()
 
         with patch(
-            "data.submitted_archetypes_data.AsyncConnection.connect",
+            "infrastructure.database.AsyncConnection.connect",
             new=AsyncMock(return_value=connection),
         ):
             await GetSubmittedArchetypes(

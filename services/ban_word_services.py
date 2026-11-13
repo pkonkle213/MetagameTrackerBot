@@ -1,6 +1,5 @@
 from tuple_conversions import OutputToBuild, Store, InteractionObjects
 from custom_errors import KnownError
-from pyparsing import Word
 from data.ban_word_data import (
     AddWord,
     GetWord,
@@ -16,13 +15,15 @@ async def AddBadWord(store: Store, bad_word: str) -> None:
     word = await GetWord(bad_word)
     if not word:
         word = await AddWord(bad_word)
+    if not word:
+        raise KnownError("Unable to add word")
 
     discord_id = store.discord_id
     if not discord_id:
         raise KnownError("Only able to ban words from stores")
 
     bridge_check = await AddBadWordBridge(discord_id, word.id)
-    if bridge_check is None:
+    if not bridge_check:
         raise KnownError("Unable to ban the word for this store")
 
     await DisableMatchingWords(discord_id, bad_word.upper())
@@ -44,12 +45,11 @@ async def Offenders(objects: InteractionObjects) -> OutputToBuild:
         "Submitter",
         "Submitter ID",
         "Event Date",
-        "Player Name",
-        "Archetype Played",
     ]
-    if not objects.format:
-        headers.insert(5, "Format")
-    if not objects.game:
-        headers.insert(5, "Game")
+    if objects.game is None:
+        headers.append("Game")
+    if objects.format is None:
+        headers.append("Format")
+    headers.extend(["Player Name", "Archetype Played"])
     title = "Those who have been flagged for bad words/phrases"
     return OutputToBuild(title, headers, offenders)

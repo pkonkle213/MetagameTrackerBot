@@ -157,7 +157,7 @@ async def NotifyArchetypeSubmission(
     if full_event:
         await MessageChannel(bot, full_event, interaction.guild_id, mapped_channel)
         await MessageHubs(
-            bot, store, event, f"```{event.event_name} - " + full_event[3:]
+            bot, event, f"```{event.event_name} - " + full_event[3:]
         )
     return event
 
@@ -195,6 +195,9 @@ async def CheckEventPercentage(
     followup: str | None = None
     final: list[str] | None = None
     percent_reported = await GetEventReportedPercentage(event.id)
+    if percent_reported is None:
+        raise KnownError(f"Unable to get event {event.id}'s reported percentage")
+
     target_update = min(4, int(percent_reported * 4))
     updates_counted = max(0, target_update - event.last_update)
     print("target:", target_update)
@@ -202,7 +205,9 @@ async def CheckEventPercentage(
 
     if updates_counted:
         for _ in range(updates_counted):
-            await UpdateEvent(event.id, target_update)
+            updated_event_id = await UpdateEvent(event.id, target_update)
+            if updated_event_id is None:
+                raise KnownError(f"Unable to update event {event.id}")
 
         str_date = event.event_date.strftime("%B %-d")
         if event.last_update + updates_counted < 4:

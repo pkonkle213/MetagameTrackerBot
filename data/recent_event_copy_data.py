@@ -3,9 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from psycopg import AsyncConnection
-
-from settings import DATABASE_URL
+from infrastructure.database import database_connection
 
 
 COPY_WINDOW_WEEKS = 12
@@ -122,7 +120,7 @@ async def PreviewRecentEventCopy(
     target_discord_id: int,
 ) -> RecentEventCopyPreview:
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor() as cur,
     ):
         return await _load_preview(cur, target_discord_id)
@@ -133,7 +131,7 @@ async def CopyRecentEventsToStore(
 ) -> RecentEventCopyResult:
     target_discord_id = preview.target_discord_id
 
-    async with await AsyncConnection.connect(DATABASE_URL) as conn:
+    async with database_connection() as conn:
         async with conn.transaction():
             async with conn.cursor() as cur:
                 await cur.execute(

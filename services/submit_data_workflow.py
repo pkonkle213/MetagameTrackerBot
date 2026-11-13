@@ -155,7 +155,7 @@ async def NotifyNewEventSubmission(
         interaction.guild_id,
         interaction.channel_id,
     )
-    await MessageHubs(bot, store, event, hub_message)
+    await MessageHubs(bot, event, hub_message)
 
 
 async def SubmitEventDataWorkflow(

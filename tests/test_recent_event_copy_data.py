@@ -124,11 +124,9 @@ class RecentEventCopyDataTests(unittest.IsolatedAsyncioTestCase):
         cursor = FakeCursor(row)
         connection = FakeConnection(cursor)
 
-        with patch.object(
-            recent_event_copy_data.AsyncConnection,
-            "connect",
-            new_callable=AsyncMock,
-            return_value=connection,
+        with patch(
+            "infrastructure.database.AsyncConnection.connect",
+            new=AsyncMock(return_value=connection),
         ):
             preview = await recent_event_copy_data.PreviewRecentEventCopy(target_id)
 
@@ -176,11 +174,9 @@ class RecentEventCopyDataTests(unittest.IsolatedAsyncioTestCase):
             existing_target_event_count=0,
         )
 
-        with patch.object(
-            recent_event_copy_data.AsyncConnection,
-            "connect",
-            new_callable=AsyncMock,
-            return_value=connection,
+        with patch(
+            "infrastructure.database.AsyncConnection.connect",
+            new=AsyncMock(return_value=connection),
         ):
             result = await recent_event_copy_data.CopyRecentEventsToStore(preview)
 
@@ -213,11 +209,9 @@ class RecentEventCopyDataTests(unittest.IsolatedAsyncioTestCase):
             existing_target_event_count=0,
         )
 
-        with patch.object(
-            recent_event_copy_data.AsyncConnection,
-            "connect",
-            new_callable=AsyncMock,
-            return_value=connection,
+        with patch(
+            "infrastructure.database.AsyncConnection.connect",
+            new=AsyncMock(return_value=connection),
         ):
             with self.assertRaisesRegex(ValueError, "source events changed"):
                 await recent_event_copy_data.CopyRecentEventsToStore(preview)

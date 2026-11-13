@@ -1,9 +1,7 @@
 from datetime import datetime
 from decimal import Decimal
 
-from psycopg import AsyncConnection
-
-from settings import DATABASE_URL
+from infrastructure.database import database_connection
 
 
 async def RecordPayment(
@@ -23,7 +21,7 @@ async def RecordPayment(
     Return False when the Stripe event was already saved.
     """
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor() as cur,
     ):
         await cur.execute(

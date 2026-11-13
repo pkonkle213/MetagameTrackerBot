@@ -1,10 +1,9 @@
 from datetime import date
 from typing import NamedTuple
 
-from psycopg import AsyncConnection
 from psycopg.rows import class_row
 
-from settings import DATABASE_URL
+from infrastructure.database import database_connection
 from tuple_conversions import Format, Game, Store
 
 
@@ -21,7 +20,7 @@ async def GetAllEventsStats(
     store: Store, game: Game, format: Format
 ) -> list[EventStats]:
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor(row_factory=class_row(EventStats)) as cur,
     ):
         command = """

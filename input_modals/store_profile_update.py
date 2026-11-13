@@ -73,7 +73,7 @@ class StoreProfileModal(ui.Modal, title="Update Store Profile"):
     @classmethod
     async def create(cls, bot, store, game, format):
         possible_hubs = (
-            await GetPossibleHubs(store, game, format) if store.region_id else []
+            await GetPossibleHubs(store, format) if store.region_id else []
         )
         return cls(bot, store, game, format, possible_hubs)
 

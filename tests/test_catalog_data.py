@@ -1,7 +1,6 @@
 import unittest
 from unittest.mock import AsyncMock, patch
 
-from custom_errors import KnownError
 from data.formats_data import AddFormatMap, GetFormatsByGameId
 from data.games_data import AddGameMap, GetAllGames
 
@@ -89,19 +88,29 @@ class CatalogRepositoryTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result, rows)
         self.assertIn("ORDER BY", connection.fake_cursor.command)
 
-    async def test_add_game_map_commits_and_keeps_missing_row_error(self):
+    async def test_add_game_map_uses_parameters_and_reports_returned_row(self):
+        connection = FakeConnection(one=(1,))
+
+        with patch(
+            "infrastructure.database.AsyncConnection.connect",
+            new=AsyncMock(return_value=connection),
+        ):
+            result = await AddGameMap(123, 4, 5)
+
+        self.assertTrue(result)
+        self.assertEqual(connection.fake_cursor.parameters, (123, 4, 5))
+        self.assertIn("SET game_id = EXCLUDED.game_id", connection.fake_cursor.command)
+
+    async def test_add_game_map_returns_false_when_insert_returns_no_row(self):
         connection = FakeConnection(one=None)
 
-        with (
-            patch(
-                "infrastructure.database.AsyncConnection.connect",
-                new=AsyncMock(return_value=connection),
-            ),
-            self.assertRaisesRegex(KnownError, "Unable to add game map"),
+        with patch(
+            "infrastructure.database.AsyncConnection.connect",
+            new=AsyncMock(return_value=connection),
         ):
-            await AddGameMap(123, 4, 5)
+            result = await AddGameMap(123, 4, 5)
 
-        self.assertTrue(connection.committed)
+        self.assertFalse(result)
 
 
 if __name__ == "__main__":

@@ -1,14 +1,18 @@
 import unittest
 from unittest.mock import AsyncMock, patch
 
-from custom_errors import KnownError
-from data.commands_data import GetHereCommands, GetUserCommands
+from data.commands_data import (
+    CommandAccessContext,
+    GetHereCommands,
+    GetUserCommands,
+)
 
 
 class FakeCursor:
     def __init__(self, rows):
         self.rows = rows
         self.command = None
+        self.parameters = None
 
     async def __aenter__(self):
         return self
@@ -18,6 +22,7 @@ class FakeCursor:
 
     async def execute(self, command, parameters=None):
         self.command = command
+        self.parameters = parameters
 
     async def fetchall(self):
         return self.rows
@@ -38,74 +43,58 @@ class FakeConnection:
 
 
 class CommandDataRepositoryTests(unittest.IsolatedAsyncioTestCase):
-    async def run_query(self, query, rows, *args):
+    def make_context(self):
+        return CommandAccessContext(
+            is_store=True,
+            is_hub=False,
+            has_game=True,
+            has_format=True,
+            user_is_submitter=True,
+            user_is_store=True,
+            user_is_paid=False,
+            store_is_paid=False,
+            hub_is_paid=True,
+        )
+
+    async def run_query(self, query, rows):
         connection = FakeConnection(rows)
         with patch(
             "infrastructure.database.AsyncConnection.connect",
             new=AsyncMock(return_value=connection),
         ) as connect:
-            result = await query(*args)
+            result = await query(self.make_context())
 
         connect.assert_awaited_once()
-        return result, connection.fake_cursor.command
+        return result, connection.fake_cursor.command, connection.fake_cursor.parameters
 
-    async def test_here_commands_keep_context_and_role_filters(self):
+    async def test_here_commands_share_access_filters_without_paid_filtering(self):
         rows = [("/deck", "Requires paid store")]
-        result, command = await self.run_query(
-            GetHereCommands,
-            rows,
-            True,
-            False,
-            True,
-            True,
-            False,
-            True,
-            True,
-            False,
-            False,
-            True,
-        )
+        result, command, parameters = await self.run_query(GetHereCommands, rows)
 
         self.assertEqual(result, rows)
-        self.assertIn("WHEN True THEN store_use = TRUE", command)
-        self.assertIn("requires_game <= True", command)
-        self.assertIn("requires_format <= True", command)
-        self.assertIn("requires_mtstore_role <= True", command)
-        self.assertIn("requires_mtsubmitter_role <= True", command)
+        self.assertEqual(parameters, [True, False, True, True, True, True])
+        self.assertIn("CASE", command)
+        self.assertIn("store_use = TRUE", command)
+        self.assertIn("requires_mtsubmitter_role <= %s", command)
+        self.assertNotIn("AND requires_paid_user <= %s", command)
 
-    async def test_user_commands_keep_paid_access_filters(self):
+    async def test_user_commands_add_paid_access_filters(self):
         rows = [("/events", "View events")]
-        result, command = await self.run_query(
-            GetUserCommands,
-            rows,
-            False,
-            True,
-            False,
-            True,
-            False,
-            False,
-            True,
-            True,
-            False,
-            True,
-        )
+        result, command, parameters = await self.run_query(GetUserCommands, rows)
 
         self.assertEqual(result, rows)
-        self.assertIn("WHEN False THEN store_use = TRUE", command)
-        self.assertIn("WHEN True THEN hub_use = TRUE", command)
-        self.assertIn("requires_paid_user <= True", command)
-        self.assertIn("requires_paid_store <= False", command)
-        self.assertIn("requires_paid_hub <= True", command)
+        self.assertEqual(
+            parameters,
+            [True, False, True, True, True, True, False, False, True],
+        )
+        self.assertIn("AND requires_paid_user <= %s", command)
+        self.assertIn("AND requires_paid_store <= %s", command)
+        self.assertIn("AND requires_paid_hub <= %s", command)
 
-    async def test_empty_command_list_still_raises_known_error(self):
-        with (
-            patch(
-                "infrastructure.database.AsyncConnection.connect",
-                new=AsyncMock(return_value=FakeConnection([])),
-            ),
-            self.assertRaisesRegex(KnownError, "No commands found for this channel"),
-        ):
-            await GetHereCommands(False, False, False, False, False, False, False, False, False, False)
+    async def test_empty_results_are_returned_for_service_layer_handling(self):
+        result, _, _ = await self.run_query(GetHereCommands, [])
+
+        self.assertEqual(result, [])
 
 
 if __name__ == "__main__":

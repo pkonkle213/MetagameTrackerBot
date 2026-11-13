@@ -1,5 +1,5 @@
 from data.player_name_data import GetUserName
-from discord import Interaction, Member
+from discord import Member
 from custom_errors import KnownError
 from data.get_user_info_data import (
     GetLastArchetype,
@@ -8,13 +8,8 @@ from data.get_user_info_data import (
     GetAttendanceRate,
 )
 from tuple_conversions import (
-    Format,
-    Game,
-    Store,
-    UserData,
-    LastArchetype,
-    TopDeck,
     InteractionObjects,
+    UserData,
 )
 
 
@@ -25,21 +20,27 @@ async def GetUserData(objects: InteractionObjects, member: Member) -> UserData:
 
     player_name = await GetPlayerName(member.id)
 
-    win_percent = await GetWinPercent(
+    win_percent = await GetWinPercentage(
         member.id, objects.store, objects.game, objects.format
     )
+    if win_percent is None:
+        raise KnownError("This person has not played any games in this format")
 
     attendance_rate = await GetAttendanceRate(
         member.id, objects.store, objects.game, objects.format
     )
 
-    last_played = await GetLastPlayed(
+    last_played = await GetLastArchetype(
         member.id, objects.store, objects.game, objects.format
     )
+    if last_played is None:
+        raise KnownError("This person has not played any games in this format")
 
-    top_decks = await GetTopDecks(
+    top_decks = await GetMostPlayed(
         member.id, objects.store, objects.game, objects.format
     )
+    if not top_decks:
+        raise KnownError("This person has not played any games in this format")
 
     data = UserData(player_name, win_percent, attendance_rate, last_played, top_decks)
     return data
@@ -51,27 +52,3 @@ async def GetPlayerName(member_id: int) -> str:
     if player_name is None:
         raise KnownError("This person has not claimed any data")
     return player_name.title()
-
-
-async def GetWinPercent(
-    member_id: int, store: Store, game: Game, format: Format
-) -> float:
-    win_percent = await GetWinPercentage(member_id, store, game, format)
-
-    return win_percent
-
-
-async def GetLastPlayed(
-    member_id: int, store: Store, game: Game, format: Format
-) -> LastArchetype:
-    last_played = await GetLastArchetype(member_id, store, game, format)
-    return last_played
-
-
-async def GetTopDecks(
-    member_id: int, store: Store, game: Game, format: Format
-) -> list[TopDeck]:
-    most_played = await GetMostPlayed(member_id, store, game, format)
-    if most_played is None:
-        raise KnownError("This person has not played any games in this format")
-    return most_played

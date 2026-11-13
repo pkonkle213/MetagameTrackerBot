@@ -1,8 +1,7 @@
 from datetime import date
 from typing import Any
-from settings import DATAGUILDID, DATABASE_URL
-from psycopg import AsyncConnection
 
+from infrastructure.database import database_connection
 from tuple_conversions import Format, Game, Store, Region, Hub
 
 
@@ -15,14 +14,27 @@ async def GetHubAttendance(
     end_date: date,
 ) -> list[Any]:
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor() as cur,
     ):
+        format_column = "" if format else "INITCAP(f.format_name) AS format_name,"
+        filters = ["e.event_date BETWEEN %s AND %s", "e.game_id = %s"]
+        parameters: list[Any] = [start_date, end_date, game.id]
+        if format:
+            filters.append("e.format_id = %s")
+            parameters.append(format.id)
+        if region:
+            filters.append("s.region_id = %s")
+            parameters.append(region.id)
+        else:
+            filters.append("rcm.discord_id = %s")
+            parameters.append(hub.discord_id)
+
         command = f"""
         SELECT
             TO_CHAR(e.event_date, 'MM/DD') as event_date,
-            INITCAP(s.store_name) aS store_name,
-            {"INITCAP(f.format_name) as format_name," if not format else ""}
+            INITCAP(s.store_name) AS store_name,
+            {format_column}
             INITCAP(e.event_name) as event_name,
             COUNT(*)
         FROM
@@ -32,10 +44,7 @@ async def GetHubAttendance(
             INNER JOIN formats f ON f.id = e.format_id
             INNER JOIN region_channel_maps rcm ON rcm.region_id = s.region_id
         WHERE
-            e.event_date BETWEEN '{start_date}' AND '{end_date}'
-            AND e.game_id = {game.id}
-            {f"AND e.format_id = {format.id}" if format else ""}
-            AND {f"s.region_id = {region.id}" if region else f"rcm.discord_id = {hub.discord_id}"}
+            {" AND ".join(filters)}
         GROUP BY
             format_id,
             f.format_name,
@@ -47,7 +56,7 @@ async def GetHubAttendance(
             e.event_date DESC
         """
 
-        await cur.execute(command)
+        await cur.execute(command, parameters)
         rows = await cur.fetchall()
         return rows
 
@@ -56,13 +65,23 @@ async def GetStoreAttendance(
     store: Store, game: Game, format: Format | None, start_date: date, end_date: date
 ) -> list[Any]:
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor() as cur,
     ):
+        format_column = "f.format_name," if not format else ""
+        format_grouping = "e.format_id, f.format_name," if not format else ""
+        filters = ["e.event_date BETWEEN %s AND %s", "e.game_id = %s"]
+        parameters: list[Any] = [start_date, end_date, game.id]
+        if format:
+            filters.append("e.format_id = %s")
+            parameters.append(format.id)
+        filters.append("s.discord_id = %s")
+        parameters.append(store.discord_id)
+
         command = f"""
         SELECT
             TO_CHAR(e.event_date, 'MM/DD') as event_date,
-            {"f.format_name," if not format else ""}
+            {format_column}
             e.event_name,
             COUNT(*)
         FROM
@@ -71,13 +90,9 @@ async def GetStoreAttendance(
             INNER JOIN stores s ON s.discord_id = e.discord_id
             INNER JOIN formats f ON f.id = e.format_id
         WHERE
-            e.event_date BETWEEN '{start_date}' AND '{end_date}'
-            AND e.game_id = {game.id}
-            {f"AND e.format_id = {format.id}" if format else ""}
-            AND s.discord_id = {store.discord_id}
+            {" AND ".join(filters)}
         GROUP BY
-            {"e.format_id," if not format else ""}
-            {"f.format_name," if not format else ""}
+            {format_grouping}
             e.event_date,
             e.game_id,
             e.event_name
@@ -85,7 +100,7 @@ async def GetStoreAttendance(
             e.event_date DESC
         """
 
-        await cur.execute(command)
+        await cur.execute(command, parameters)
         rows = await cur.fetchall()
         return rows
 
@@ -98,7 +113,7 @@ async def GetStoreAttendanceGraph(
     end_date: date,
 ) -> list[Any]:
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor() as cur,
     ):
         filters = ["e.event_date BETWEEN %s AND %s", "s.discord_id = %s"]

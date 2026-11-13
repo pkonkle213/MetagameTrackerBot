@@ -1,12 +1,7 @@
-from custom_errors import KnownError
 from tuple_conversions import Store, Game, Format
 from discord import ui, Interaction
-from data.update_player_names_data import (
-    UpdatePlayerNamesInStandings,
-    UpdatePlayerNamesInPairings,
-    UpdatePlayerNameInArchetypes,
-)
 from services.input_services import ConvertInput
+from services.update_player_names_service import UpdatePlayerNames
 
 
 class UpdatePlayerNamesModal(ui.Modal, title="Update Player Names"):
@@ -32,19 +27,6 @@ class UpdatePlayerNamesModal(ui.Modal, title="Update Player Names"):
         await interaction.response.defer(ephemeral=True)
         old_name = ConvertInput(self.old_name.component.value)
         new_name = ConvertInput(self.new_name.component.value)
-        standings = UpdatePlayerNamesInStandings(
-            self.store, self.game, self.format, old_name, new_name
-        )
-
-        pairings = UpdatePlayerNamesInPairings(
-            self.store, self.game, self.format, old_name, new_name
-        )
-
-        if not standings and not pairings:
-            raise KnownError(
-                f"Unable to update player names: `{old_name}` to `{new_name}`"
-            )
-
-        archetypes = UpdatePlayerNameInArchetypes(
+        await UpdatePlayerNames(
             self.store, self.game, self.format, old_name, new_name
         )

@@ -1,9 +1,8 @@
 from typing import NamedTuple
 
-from psycopg import AsyncConnection
 from psycopg.rows import class_row
 
-from settings import DATABASE_URL
+from infrastructure.database import database_connection
 from tuple_conversions import Store
 
 
@@ -14,7 +13,7 @@ class Details(NamedTuple):
 
 async def GetStoreMeleeInfo(store: Store) -> Details | None:
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor(row_factory=class_row(Details)) as cur,
     ):
         command = """

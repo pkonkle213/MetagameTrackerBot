@@ -45,11 +45,9 @@ class PaymentsDataTests(unittest.IsolatedAsyncioTestCase):
         cursor = FakeCursor(("evt_123",))
         connection = FakeConnection(cursor)
 
-        with patch.object(
-            payments_data.AsyncConnection,
-            "connect",
-            new_callable=AsyncMock,
-            return_value=connection,
+        with patch(
+            "infrastructure.database.AsyncConnection.connect",
+            new=AsyncMock(return_value=connection),
         ):
             inserted = await payments_data.RecordPayment(
                 discord_id=456,
@@ -86,11 +84,9 @@ class PaymentsDataTests(unittest.IsolatedAsyncioTestCase):
         cursor = FakeCursor(None)
         connection = FakeConnection(cursor)
 
-        with patch.object(
-            payments_data.AsyncConnection,
-            "connect",
-            new_callable=AsyncMock,
-            return_value=connection,
+        with patch(
+            "infrastructure.database.AsyncConnection.connect",
+            new=AsyncMock(return_value=connection),
         ):
             inserted = await payments_data.RecordPayment(
                 discord_id=456,

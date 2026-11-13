@@ -1,28 +1,25 @@
-from typing import NamedTuple
-
-from psycopg import AsyncConnection
 from psycopg.rows import class_row
 
-from settings import DATABASE_URL
+from infrastructure.database import database_connection
 from tuple_conversions import Event, EliminationPairings, EliminationStandings
 
 
 async def GetEliminationStandings(event: Event) -> list[EliminationStandings]:
-    """Gets the elimination rounds for events submitting with Standings"""
+    """Get elimination standings for an event submitted via standings."""
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor(row_factory=class_row(EliminationStandings)) as cur,
     ):
         command = """
         WITH
             FilteredStandings AS (
-            SELECT
-                *,
-                COUNT(*) OVER () AS num_players
-            FROM
-                full_standings
-            WHERE
-                event_id = %s
+                SELECT
+                    *,
+                    COUNT(*) OVER () AS num_players
+                FROM
+                    full_standings
+                WHERE
+                    event_id = %s
             )
         SELECT
             COALESCE(ua1.archetype_played, 'Unknown') AS archetype_played,
@@ -40,31 +37,28 @@ async def GetEliminationStandings(event: Event) -> list[EliminationStandings]:
             losses DESC
         LIMIT
             CASE
-            WHEN (
-                SELECT
-                num_players
-                FROM
-                FilteredStandings
-                LIMIT
-                1
-            ) < 17 THEN 4
-            ELSE 8
+                WHEN (
+                    SELECT
+                        num_players
+                    FROM
+                        FilteredStandings
+                    LIMIT
+                        1
+                ) < 17 THEN 4
+                ELSE 8
             END
         """
-
-    await cur.execute(command, [event.id])
-    rows = await cur.fetchall()
-
-    return rows
+        await cur.execute(command, [event.id])
+        return await cur.fetchall()
 
 
 async def GetEliminationPairings(event: Event) -> list[EliminationPairings]:
-    """Gets the elimination rounds for events submitting with Pairings"""
+    """Get elimination pairings for an event submitted via pairings."""
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor(row_factory=class_row(EliminationPairings)) as cur,
     ):
-        command = f"""
+        command = """
         SELECT
             round_number,
             COALESCE(ua1.archetype_played, 'Unknown') AS player1_archetype,
@@ -78,25 +72,22 @@ async def GetEliminationPairings(event: Event) -> list[EliminationPairings]:
             LEFT JOIN unique_archetypes ua2 ON ua2.event_id = p.event_id
             AND UPPER(ua2.player_name) = UPPER(p.player2_name)
         WHERE
-            p.event_id = {event.id}
+            p.event_id = %s
             AND round_number > CEIL(
                 LOG(
                     2,
                     (
-                    SELECT
-                        COUNT(*)
-                    FROM
-                        full_standings
-                    WHERE
-                        event_id = {event.id}
+                        SELECT
+                            COUNT(*)
+                        FROM
+                            full_standings
+                        WHERE
+                            event_id = %s
                     )
                 )
             )
         ORDER BY
             round_number DESC
         """
-
-        await cur.execute(command)  # type: ignore[arg-type]
-        rows = await cur.fetchall()
-
-        return rows
+        await cur.execute(command, [event.id, event.id])
+        return await cur.fetchall()

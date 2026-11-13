@@ -29,24 +29,21 @@ async def GetEliminationRoundData(event: Event) -> str:
 # TODO: Test this, as I'm not sure if the lines work like this.
 def BuildEliminationStandingOutput(data: list[EliminationStandings]) -> str:
     """Builds the output for the elimination rounds when the event is submitted via standings"""
-    output = "Winner:"
-    f"  {data[0][0]}"
-    ""
-    "Runner Up:"
-    f"  {data[1][0]}"
-    ""
-    "Semifinalists:"
-    f"  {data[2][0]}"
-    f"  {data[3][0]}"
+    sections: list[str] = []
+    if not data:
+        return ""
 
+    sections.append(f"Winner:\n  {data[0][0]}")
+    if len(data) > 1:
+        sections.append(f"Runner Up:\n  {data[1][0]}")
+    if len(data) > 2:
+        semifinalists = "\n".join(f"  {row[0]}" for row in data[2:4])
+        sections.append(f"Semifinalists:\n{semifinalists}")
     if len(data) > 4:
-        output += f"""
-Quarterfinalists:
-  {data[4][0]}
-  {data[5][0]}
-  {data[6][0]}
-  {data[7][0]}"""
-    return output
+        quarterfinalists = "\n".join(f"  {row[0]}" for row in data[4:8])
+        sections.append(f"Quarterfinalists:\n{quarterfinalists}")
+
+    return "\n\n".join(sections)
 
 
 def BuildEliminationPairingOutput(data: list[EliminationPairings]) -> str:

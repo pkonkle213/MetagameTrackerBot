@@ -1,21 +1,19 @@
-from psycopg import AsyncConnection
 from psycopg.rows import class_row
 
-from settings import DATABASE_URL
-from tuple_conversions import Event, Format, Game, Hub, HubsChannels, Store
+from infrastructure.database import database_connection
+from tuple_conversions import Event, Format, Hub, HubsChannels, Store
 
 
-async def GetPossibleHubs(store: Store, game: Game, format: Format) -> list[Hub]:
-    """Gets all hubs related to a store, game, and format"""
+async def GetPossibleHubs(store: Store, format: Format) -> list[Hub]:
+    """Gets all hubs related to a store and format."""
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor(row_factory=class_row(Hub)) as cur,
     ):
         command = """
         WITH criteria AS (
             SELECT
                 %s as discord_id,
-                %s as game_id,
                 %s as format_id,
                 %s as region_id
         )
@@ -63,9 +61,7 @@ async def GetPossibleHubs(store: Store, game: Game, format: Format) -> list[Hub]
             25
         """
 
-        await cur.execute(
-            command, [store.discord_id, game.id, format.id, store.region_id]
-        )
+        await cur.execute(command, [store.discord_id, format.id, store.region_id])
         rows = await cur.fetchall()
         return rows
 
@@ -73,7 +69,7 @@ async def GetPossibleHubs(store: Store, game: Game, format: Format) -> list[Hub]
 async def GetAllHubs(event: Event) -> list[HubsChannels]:
     """Gets all hub discordIds and channelIds for an event"""
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor(row_factory=class_row(HubsChannels)) as cur,
     ):
         command = """

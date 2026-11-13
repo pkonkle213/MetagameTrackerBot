@@ -1,4 +1,4 @@
-from data.sync_check_data import GetFive6Users, GetStores, GetHubs, GetUsers
+from data.sync_check_data import GetFive6Users, GetPaidUsers, GetStores, GetHubs
 from settings import PHILID
 
 PAID_USERS: list[int] = []
@@ -32,7 +32,7 @@ async def UpdateHubs() -> None:
 
 async def UpdatePaidUsers() -> None:
     global PAID_USERS
-    PAID_USERS = [PHILID] + await GetFive6Users() + await GetUsers(paid=True)
+    PAID_USERS = [PHILID] + await GetFive6Users() + await GetPaidUsers()
 
 
 async def UpdatePaidStores() -> None:

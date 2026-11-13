@@ -3,6 +3,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 from data.event_data import EventResult, GetEventDetails
+from data.event_details_data import GetAllEventsStats
 
 
 class FakeCursor:
@@ -55,6 +56,27 @@ class EventDetailsRepositoryTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("fp.event_id = %s", connection.fake_cursor.command)
         self.assertIn("COALESCE(archetype_played, 'Unknown')", connection.fake_cursor.command)
         self.assertIn("ORDER BY", connection.fake_cursor.command)
+
+    async def test_returns_statistics_scoped_to_store_game_and_format(self):
+        expected = [SimpleNamespace(players=8, submitters=4)]
+        connection = FakeConnection(expected)
+
+        with patch(
+            "infrastructure.database.AsyncConnection.connect",
+            new=AsyncMock(return_value=connection),
+        ) as connect:
+            result = await GetAllEventsStats(
+                SimpleNamespace(discord_id=11),
+                SimpleNamespace(id=12),
+                SimpleNamespace(id=13),
+            )
+
+        connect.assert_awaited_once()
+        self.assertEqual(result, expected)
+        self.assertEqual(connection.fake_cursor.parameters, [11, 12, 13])
+        self.assertIn("e.discord_id = %s", connection.fake_cursor.command)
+        self.assertIn("AND g.id = %s", connection.fake_cursor.command)
+        self.assertIn("AND f.id = %s", connection.fake_cursor.command)
 
 
 if __name__ == "__main__":

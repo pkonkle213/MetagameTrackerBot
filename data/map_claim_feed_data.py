@@ -1,10 +1,8 @@
 from typing import NamedTuple
 
-from psycopg import AsyncConnection
 from psycopg.rows import class_row
 
-from custom_errors import KnownError
-from settings import DATABASE_URL
+from infrastructure.database import database_connection
 
 
 class MappedClaimFeed(NamedTuple):
@@ -15,9 +13,9 @@ class MappedClaimFeed(NamedTuple):
 
 async def AddClaimFeedMap(
     discord_id: int, channel_id: int, game_id: int
-) -> MappedClaimFeed:
+) -> MappedClaimFeed | None:
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor(row_factory=class_row(MappedClaimFeed)) as cur,
     ):
         command = """
@@ -28,8 +26,4 @@ async def AddClaimFeedMap(
 
         await cur.execute(command, [discord_id, channel_id, game_id])
         await conn.commit()
-        row = await cur.fetchone()
-
-        if not row:
-            raise KnownError("Unable to map channel to archetype feed")
-        return row
+        return await cur.fetchone()

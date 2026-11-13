@@ -519,7 +519,6 @@ class NewEventNotificationTests(unittest.IsolatedAsyncioTestCase):
         )
         message_hubs.assert_awaited_once_with(
             bot,
-            STORE,
             event,
             "New event submitted for Example Store: "
             "Weekly Tournament (October 19). Waiting for archetypes...",

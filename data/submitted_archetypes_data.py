@@ -1,8 +1,7 @@
 from datetime import date
+from typing import Any
 
-from psycopg import AsyncConnection
-from settings import DATABASE_URL
-
+from infrastructure.database import database_connection
 from tuple_conversions import Format, Game, Store
 
 
@@ -12,9 +11,9 @@ async def GetSubmittedArchetypes(
     store: Store,
     player_name: str | None,
     date_used: date | None,
-):
+) -> list[Any]:
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor() as cur,
     ):
         selected_format = "" if format is not None else "f.format_name,"

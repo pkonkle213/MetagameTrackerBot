@@ -1,11 +1,8 @@
 from typing import Any, NamedTuple
 
-from psycopg import AsyncConnection
-from psycopg.errors import UniqueViolation
 from psycopg.rows import class_row, scalar_row, TupleRow
 
-from custom_errors import KnownError
-from settings import DATABASE_URL
+from infrastructure.database import database_connection
 from tuple_conversions import Format, Game, Store
 
 
@@ -14,9 +11,9 @@ class Word(NamedTuple):
     banned_word: str
 
 
-async def AddWord(word: str) -> Word:
+async def AddWord(word: str) -> Word | None:
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor(row_factory=class_row(Word)) as cur,
     ):
         criteria = [word]
@@ -28,15 +25,12 @@ async def AddWord(word: str) -> Word:
 
         await cur.execute(command, criteria)
         await conn.commit()
-        row = await cur.fetchone()
-        if not row:
-            raise KnownError("Unable to add word")
-        return row
+        return await cur.fetchone()
 
 
 async def GetWord(word: str) -> Word | None:
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor(row_factory=class_row(Word)) as cur,
     ):
         command = """
@@ -58,7 +52,7 @@ async def GetWord(word: str) -> Word | None:
 async def MatchDisabledArchetypes(discord_id: int, user_id: int) -> int:
     days = 30
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor(row_factory=scalar_row) as cur,
     ):
         command = """
@@ -82,7 +76,7 @@ async def MatchDisabledArchetypes(discord_id: int, user_id: int) -> int:
 
 async def DisableMatchingWords(discord_id: int, word: str) -> None:
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor() as cur,
     ):
         word_inject = "%" + word + "%"
@@ -104,7 +98,7 @@ async def DisableMatchingWords(discord_id: int, word: str) -> None:
 
 async def AddBadWordBridge(discord_id: int, word_id: int) -> bool:
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor() as cur,
     ):
         command = """
@@ -122,7 +116,7 @@ async def AddBadWordBridge(discord_id: int, word_id: int) -> bool:
 
 async def CheckStoreBannedWords(discord_id: int, archetype: str) -> bool:
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor() as cur,
     ):
         command = """
@@ -145,31 +139,41 @@ async def CheckStoreBannedWords(discord_id: int, archetype: str) -> bool:
 async def GetOffenders(
     game: Game | None, format: Format | None, store: Store
 ) -> list[TupleRow]:
+    columns = [
+        "asu.date_submitted::date AS date_submitted",
+        "asu.submitter_username",
+        "asu.submitter_id",
+        "e.event_date",
+    ]
+    if game is None:
+        columns.append("g.game_name")
+    if format is None:
+        columns.append("f.format_name")
+    columns.extend(["asu.player_name", "asu.archetype_played"])
+
+    filters = ["asu.reported = TRUE", "e.discord_id = %s"]
+    criteria: list[Any] = [store.discord_id]
+    if game is not None:
+        filters.append("e.game_id = %s")
+        criteria.append(game.id)
+    if format is not None:
+        filters.append("e.format_id = %s")
+        criteria.append(format.id)
+
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor() as cur,
     ):
-        command = """
-        SELECT 
-            asu.date_submitted::date as date_submitted,
-            asu.submitter_username,
-            asu.submitter_id,
-            e.event_date,
-            {"g.game_name," if not game else ""}
-            {"f.format_name," if not format else ""}
-            asu.player_name,
-            asu.archetype_played
+        command = f"""
+        SELECT {", ".join(columns)}
         FROM archetype_submissions asu
             INNER JOIN Events e on e.id = asu.event_id
-            INNER JOIN Games c on c.id = e.game_id
+            INNER JOIN Games g on g.id = e.game_id
             INNER JOIN Formats f on f.id = e.format_id
-        WHERE asu.reported = TRUE
-            AND e.discord_id = %s
-            {f"AND e.game_id = %s" if game else ""}
-            {f"AND e.format_id = %s" if format else ""}
+        WHERE {" AND ".join(filters)}
         ORDER BY asu.date_submitted DESC
         """
 
-        await cur.execute(command, [store.discord_id, game.id, format.id])
+        await cur.execute(command, criteria)
         rows = await cur.fetchall()
         return rows

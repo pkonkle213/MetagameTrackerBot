@@ -2,9 +2,14 @@ import csv
 import tempfile
 import unittest
 import zipfile
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, patch
 
-from data.database_commands_data import _ArchiveBuilder, _csv_record
+from data.database_commands_data import (
+    DatabaseCommandsDownload,
+    _ArchiveBuilder,
+    _csv_record,
+)
 
 
 class DatabaseExportArchiveTests(unittest.TestCase):
@@ -59,6 +64,75 @@ class DatabaseExportArchiveTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "exceeds the export part size"):
                     builder.write_row((1, "x" * 30))
                 builder.abort()
+
+
+class FakeCursor:
+    def __init__(self, rows=(), description=()):
+        self.rows = rows
+        self.description = description
+        self.itersize = None
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, exc_type, exc, traceback):
+        return False
+
+    async def execute(self, command, parameters=None):
+        self.command = command
+
+    async def fetchall(self):
+        return self.rows
+
+    def __aiter__(self):
+        async def iterate_rows():
+            for row in self.rows:
+                yield row
+
+        return iterate_rows()
+
+
+class FakeConnection:
+    def __init__(self):
+        self.catalog_cursor = FakeCursor(rows=[("orders",)])
+        self.table_cursor = FakeCursor(
+            rows=[(1, "first"), (2, "second")],
+            description=[
+                SimpleNamespace(name="id"),
+                SimpleNamespace(name="name"),
+            ],
+        )
+
+    def cursor(self, name=None):
+        return self.table_cursor if name else self.catalog_cursor
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, exc_type, exc, traceback):
+        return False
+
+
+class DatabaseCommandsDownloadTests(unittest.IsolatedAsyncioTestCase):
+    async def test_streams_public_table_into_downloadable_archive(self):
+        connection = FakeConnection()
+        with patch(
+            "infrastructure.database.AsyncConnection.connect",
+            new=AsyncMock(return_value=connection),
+        ) as connect:
+            export = await DatabaseCommandsDownload()
+
+        connect.assert_awaited_once()
+        with export:
+            self.assertEqual(len(export.files), 1)
+            with zipfile.ZipFile(export.files[0].fp) as archive:
+                with archive.open(archive.namelist()[0]) as csv_file:
+                    rows = [
+                        line.decode("utf-8").strip()
+                        for line in csv_file.readlines()
+                    ]
+
+        self.assertEqual(rows, ["id,name", "1,first", "2,second"])
 
 
 if __name__ == "__main__":
