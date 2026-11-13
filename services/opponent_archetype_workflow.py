@@ -48,6 +48,28 @@ async def SubmitOpponentArchetypes(
         await interaction.followup.send("Canceled!", ephemeral=True)
 
 
+async def ConfirmOpponentBatchContinuation(
+    interaction: Interaction, has_changes: bool
+) -> Interaction | None:
+    status = "" if has_changes else "No opponent archetypes changed in this batch. "
+    continuation = ConfirmEvent()
+    await interaction.followup.send(
+        f"{status}Continue to the next batch?",
+        view=continuation,
+        ephemeral=True,
+    )
+    await continuation.wait()
+
+    if continuation.action == ViewButtonEnum.Cancel.value:
+        return None
+    if continuation.action != ViewButtonEnum.Continue.value:
+        raise KnownError("Opponent archetype batch continuation timed out.")
+    if continuation.interaction is None:
+        raise KnownError("Opponent archetype continuation was not received.")
+
+    return continuation.interaction
+
+
 async def SubmitOpponentArchetypeBatch(
     interaction: Interaction,
     active_interaction: Interaction,
@@ -66,7 +88,6 @@ async def SubmitOpponentArchetypeBatch(
         raise KnownError("Opponent archetypes were not submitted.")
 
     changed: list[PlayerArchetype] = modal.new_archetypes
-    status = "" if changed else "No opponent archetypes changed in this batch. "
     if changed:
         await BulkAddArchetypes(
             event,
@@ -80,24 +101,15 @@ async def SubmitOpponentArchetypeBatch(
         all_changed.extend(changed)
 
     if remaining_opponents:
-        continuation = ConfirmEvent()
-        await modal.interaction.followup.send(
-            f"{status}Continue to the next batch?",
-            view=continuation,
-            ephemeral=True,
+        next_interaction = await ConfirmOpponentBatchContinuation(
+            modal.interaction, has_changes=bool(changed)
         )
-        await continuation.wait()
-
-        if continuation.action == ViewButtonEnum.Cancel.value:
+        if next_interaction is None:
             return None
-        if continuation.action != ViewButtonEnum.Continue.value:
-            raise KnownError("Opponent archetype batch continuation timed out.")
-        if continuation.interaction is None:
-            raise KnownError("Opponent archetype continuation was not received.")
 
         return await SubmitOpponentArchetypeBatch(
             interaction,
-            continuation.interaction,
+            next_interaction,
             event,
             remaining_opponents,
             all_changed,

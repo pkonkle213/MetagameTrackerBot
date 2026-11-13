@@ -2,6 +2,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
+from custom_errors import KnownError
 from data.archetype_data import OpponentArchetype
 from input_modals.opponent_archetype_modal import OpponentArchetypeModal
 from services import opponent_archetype_workflow as workflow
@@ -22,6 +23,29 @@ def make_interaction():
 
 
 class OpponentArchetypeWorkflowTests(unittest.IsolatedAsyncioTestCase):
+    async def test_batch_continuation_timeout_is_a_known_error(self):
+        interaction = make_interaction()
+        confirmation = SimpleNamespace(
+            action=None,
+            interaction=None,
+            wait=AsyncMock(),
+        )
+
+        with patch.object(workflow, "ConfirmEvent", return_value=confirmation):
+            with self.assertRaisesRegex(
+                KnownError, "Opponent archetype batch continuation timed out"
+            ):
+                await workflow.ConfirmOpponentBatchContinuation(
+                    interaction, has_changes=False
+                )
+
+        interaction.followup.send.assert_awaited_once_with(
+            "No opponent archetypes changed in this batch. "
+            "Continue to the next batch?",
+            view=confirmation,
+            ephemeral=True,
+        )
+
     def test_modal_lists_rounds_and_defaults_existing_archetypes(self):
         modal = OpponentArchetypeModal(
             [OpponentArchetype(3, "Opponent", "Existing Deck")]
