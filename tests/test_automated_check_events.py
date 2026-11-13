@@ -53,6 +53,55 @@ class AutomatedEventCheckTests(unittest.IsolatedAsyncioTestCase):
             "\nTo submit an archetype, use the command `/submit archetype`"
         ))
 
+    async def test_completed_event_details_use_separate_notification_path(self):
+        event = self.make_event()
+        event.is_complete = False
+        real_event = object()
+        table = SimpleNamespace(
+            title="Event details",
+            headers=["Player", "Wins"],
+            data=[("Player One", 3)],
+        )
+        bot = Mock()
+
+        with (
+            patch.object(
+                automated_check_events,
+                "ThreeDayOldEvents",
+                new=AsyncMock(return_value=[event]),
+            ),
+            patch.object(automated_check_events, "CompleteEvent", new=AsyncMock()),
+            patch.object(automated_check_events, "GetToday", return_value=date(2026, 1, 10)),
+            patch.object(automated_check_events, "GetDaysAgo", return_value=date(2026, 1, 7)),
+            patch.object(
+                automated_check_events,
+                "GetUnknownArchetypes",
+                new=AsyncMock(return_value=[]),
+            ),
+            patch.object(
+                automated_check_events, "GetEvent", new=AsyncMock(return_value=real_event)
+            ) as get_event,
+            patch.object(
+                automated_check_events,
+                "OneEventDetails",
+                new=AsyncMock(return_value=table),
+            ),
+            patch.object(
+                automated_check_events,
+                "BuildTableOutput",
+                return_value=["completed event details"],
+            ),
+            patch.object(
+                automated_check_events, "MessageChannel", new=AsyncMock()
+            ) as message_channel,
+        ):
+            await automated_check_events.EventCheck(bot)
+
+        get_event.assert_awaited_once_with(event.event_id)
+        message_channel.assert_awaited_once_with(
+            bot, "completed event details", event.discord_id, event.channel_id
+        )
+
     async def test_failure_notice_does_not_include_exception_or_all_events(self):
         event = self.make_event()
         bot = Mock()
