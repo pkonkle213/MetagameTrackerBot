@@ -1,13 +1,12 @@
-from psycopg import AsyncConnection
 from psycopg.rows import class_row
 
-from settings import DATABASE_URL
+from infrastructure.database import database_connection
 from tuple_conversions import Card, Deck, Event
 
 
 async def GetDecks(event: Event) -> list[Deck]:
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor(row_factory=class_row(Deck)) as cur,
     ):
         command = """
@@ -39,7 +38,7 @@ async def GetDecks(event: Event) -> list[Deck]:
 
 async def GetDecklists(event: Event) -> list[Card]:
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor(row_factory=class_row(Card)) as cur,
     ):
         command = """
