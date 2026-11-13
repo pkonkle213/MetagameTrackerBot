@@ -50,7 +50,7 @@ def ConvertToDate(date: str) -> date:
             date += "/" + str(GetToday().year)
         newDate = datetime.strptime(date, "%m/%d/%Y").date()
         return newDate
-    except Exception:
+    except ValueError as error:
         raise KnownError(
             f'Unable to convert "{date}" to a date. Please use the format MM/DD/YYYY.'
-        )
+        ) from error

@@ -626,6 +626,34 @@ class UploadedSourceTrackingTests(unittest.IsolatedAsyncioTestCase):
         upload.assert_called_once_with(b"header\nvalue", "/upload/source.csv")
         self.assertEqual(result.staged_source_files, ("/upload/source.csv",))
 
+    async def test_csv_archive_failure_keeps_converted_data_and_logs_error(self):
+        csv_file = Mock()
+        csv_file.filename = "PAIRINGS-store-321-format-4"
+        csv_file.read = AsyncMock(return_value=b"header\nvalue")
+        converted_csv = SimpleNamespace(
+            pairings_data=PAIRINGS, standings_data=None, errors=[]
+        )
+
+        with (
+            patch.object(
+                convert_input.pd, "read_csv", return_value=SimpleNamespace(empty=False)
+            ),
+            patch.object(convert_input, "ConvertCSVToData", return_value=converted_csv),
+            patch.object(
+                convert_input,
+                "upload_bytes",
+                side_effect=RuntimeError("storage unavailable"),
+            ),
+            self.assertLogs(convert_input.logger, level="ERROR") as captured,
+        ):
+            result = await convert_input.ConvertAndUploadCSV(
+                make_event(), "/upload/source.csv", csv_file
+            )
+
+        self.assertEqual(result.pairings_data, PAIRINGS)
+        self.assertEqual(result.staged_source_files, ())
+        self.assertIn("Unable to archive CSV source data", captured.output[0])
+
     async def test_melee_conversion_records_uploaded_source(self):
         event_details = {
             "Name": "Updated Melee Event",

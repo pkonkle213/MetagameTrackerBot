@@ -167,6 +167,22 @@ class ArchetypeNotificationRoutingTests(unittest.IsolatedAsyncioTestCase):
             service.settings.CLAIMCHANNEL,
         )
 
+    async def test_store_feed_lookup_failure_is_not_misrouted_to_fallback(self):
+        bot = object()
+        event = SimpleNamespace(discord_id=123, game_id=4)
+        with (
+            patch.object(
+                service,
+                "GetArchetypeFeed",
+                new=AsyncMock(side_effect=RuntimeError("database unavailable")),
+            ),
+            patch.object(service, "MessageChannel", new=AsyncMock()) as send,
+            self.assertRaisesRegex(RuntimeError, "database unavailable"),
+        ):
+            await service.MessageStoreFeed(bot, "message", event)
+
+        send.assert_not_awaited()
+
 
 if __name__ == "__main__":
     unittest.main()

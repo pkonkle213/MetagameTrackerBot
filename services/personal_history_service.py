@@ -6,8 +6,29 @@ from data.personal_history_data import (
     GetStoreStandingsHistory,
 )
 from output_builder import BuildTableOutput
+from psycopg.rows import TupleRow
 from services.date_functions import BuildDateRange
 from tuple_conversions import InteractionObjects
+
+
+def _BuildPersonalHistoryOutput(
+    objects: InteractionObjects,
+    headers: list[str],
+    data: list[TupleRow],
+) -> list[str]:
+    if objects.hub:
+        headers.insert(2, "Store Name")
+
+    if not data:
+        return ["No history found."]
+
+    name = "You"
+    if objects.hub:
+        name = objects.hub.hub_name
+    elif objects.store:
+        name = objects.store.store_name
+
+    return BuildTableOutput(f"Personal History for {name.title()}", headers, data)
 
 
 async def GetPersonalStandingsHistory(
@@ -50,21 +71,7 @@ async def GetPersonalStandingsHistory(
             date_start,
             date_end,
         )
-        headers.insert(2, "Store Name")
-
-    name = "You"
-    if objects.hub:
-        name = objects.hub.hub_name
-    elif objects.store:
-        name = objects.store.store_name
-
-    if len(data) == 0:
-        return ["No history found."]
-
-    title = f"Personal History for {name.title()}"
-
-    output = BuildTableOutput(title, headers, data)
-    return output
+    return _BuildPersonalHistoryOutput(objects, headers, data)
 
 
 async def GetPersonalPairingsHistory(
@@ -107,20 +114,4 @@ async def GetPersonalPairingsHistory(
             date_start,
             date_end,
         )
-        headers.insert(2, "Store Name")
-
-    name = "You"
-    if objects.hub:
-        name = objects.hub.hub_name
-    elif objects.store:
-        name = objects.store.store_name
-
-
-    if len(data) == 0:
-        return ["No history found."]
-
-
-    title = f"Personal History for {name.title()}"
-
-    output = BuildTableOutput(title, headers, data)
-    return output
+    return _BuildPersonalHistoryOutput(objects, headers, data)

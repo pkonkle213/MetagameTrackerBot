@@ -9,6 +9,12 @@ from services import league_services
 
 
 class LeagueServiceBoundaryTests(unittest.IsolatedAsyncioTestCase):
+    def test_validate_rejects_non_numeric_top_cut(self):
+        with self.assertRaisesRegex(KnownError, "Error creating league"):
+            input_services.ValidateLeagueInput(
+                "01/01/2026", "12/31/2026", "eight"
+            )
+
     async def test_create_reports_missing_insert_result(self):
         with (
             patch.object(

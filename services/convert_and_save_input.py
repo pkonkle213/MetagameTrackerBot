@@ -1,3 +1,5 @@
+import logging
+
 from api_calls.melee_tournaments import GetMeleeTournamentData
 from incoming_message_conversions.melee import MeleeJsonPairings
 from discord import Attachment
@@ -10,6 +12,8 @@ from services.object_storage_service import upload_bytes, upload_json, upload_st
 import pandas as pd
 import pytz
 import io
+
+logger = logging.getLogger(__name__)
 
 
 def BuildFilePath(
@@ -69,8 +73,8 @@ async def ConvertAndUploadMeleeTournament(
     staged_source_files = ()
     try:
         upload_json(json_data, file_path)
-    except Exception as e:
-        print("Tried to save JSON data to App Storage and failed.")
+    except Exception:
+        logger.exception("Unable to archive Melee source data")
     else:
         staged_source_files = (file_path,)
 
@@ -112,8 +116,8 @@ async def ConvertAndUploadCSV(
     staged_source_files = ()
     try:
         upload_bytes(csv_data, file_path)
-    except Exception as e:
-        print("Tried to save CSV data to App Storage and failed.")
+    except Exception:
+        logger.exception("Unable to archive CSV source data")
     else:
         staged_source_files = (file_path,)
 
@@ -156,8 +160,8 @@ def ConvertAndUploadMessage(
     staged_source_files = ()
     try:
         upload_string(submission, save_path)
-    except Exception as e:
-        print("Tried to save message data to App Storage and failed.")
+    except Exception:
+        logger.exception("Unable to archive manual source data")
     else:
         staged_source_files = (save_path,)
 

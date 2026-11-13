@@ -14,10 +14,10 @@ def ValidateLeagueInput(
         date_start = ConvertToDate(start_date.strip())
         date_end = ConvertToDate(end_date.strip())
         top_cut_num = int(top_cut)
-    except Exception as e:
+    except (KnownError, ValueError) as error:
         raise KnownError(
             "Error creating league. Please ensure all fields are filled out with the correct formatting."
-        )
+        ) from error
 
     if date_start > date_end:
         raise KnownError("Start date must be before end date")

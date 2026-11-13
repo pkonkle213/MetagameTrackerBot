@@ -1,4 +1,10 @@
-from tuple_conversions import OutputToBuild, Store, InteractionObjects
+from tuple_conversions import (
+    Format,
+    Game,
+    InteractionObjects,
+    OutputToBuild,
+    Store,
+)
 from custom_errors import KnownError
 from data.ban_word_data import (
     AddWord,
@@ -38,17 +44,21 @@ async def CanSubmitArchetypes(discord_id: int, user_id: int) -> bool:
     return offenses < 3
 
 
-async def Offenders(objects: InteractionObjects) -> OutputToBuild:
-    offenders = await GetOffenders(objects.game, objects.format, objects.store)
+async def Offenders(
+    game: Game | None,
+    format: Format | None,
+    store: Store,
+) -> OutputToBuild:
+    offenders = await GetOffenders(game, format, store)
     headers = [
         "Date Submitted",
         "Submitter",
         "Submitter ID",
         "Event Date",
     ]
-    if objects.game is None:
+    if game is None:
         headers.append("Game")
-    if objects.format is None:
+    if format is None:
         headers.append("Format")
     headers.extend(["Player Name", "Archetype Played"])
     title = "Those who have been flagged for bad words/phrases"

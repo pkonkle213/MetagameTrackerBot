@@ -13,7 +13,7 @@ class HubProfileModal(ui.Modal, title="Update Hub Profile"):
 
         self.hub_name = ui.Label(
             text="Hub Name",
-            component=discord.ui.TextInput(
+            component=ui.TextInput(
                 placeholder="Hub name",
                 default=hub.hub_name if hub else "",
                 required=True,

@@ -166,10 +166,7 @@ async def NotifyArchetypeSubmission(
 
 async def MessageStoreFeed(bot: commands.Bot, message: str, event: Event) -> None:
     """Message the store feed channel specific to the game"""
-    try:
-        channel_id = await GetArchetypeFeed(event.discord_id, event.game_id)
-    except Exception:
-        channel_id = None
+    channel_id = await GetArchetypeFeed(event.discord_id, event.game_id)
 
     if channel_id is None:
         await MessageChannel(bot, message, settings.BOTGUILDID, settings.CLAIMCHANNEL)

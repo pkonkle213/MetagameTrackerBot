@@ -53,7 +53,7 @@ class BannedWordCommands(commands.GroupCog, name="banned_words"):
         objects = interaction.extras.get("db_object")
         if not objects or not objects.store:
             raise KnownError("This command is only available to stores")
-        table = await Offenders(objects)
+        table = await Offenders(objects.game, objects.format, objects.store)
         output = BuildTableOutput(table.title, table.headers, table.data)
         for message in output:
             await interaction.followup.send(message)
