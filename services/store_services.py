@@ -45,33 +45,13 @@ async def UpdateDetails(
 
     active_interaction = interaction
     if objects.store:
-        modal = await StoreProfileModal.create(
-            bot, objects.store, objects.game, objects.format
+        active_interaction = await _update_store_profile(
+            bot,
+            interaction,
+            objects.store,
+            objects.game,
+            objects.format,
         )
-        await interaction.response.send_modal(modal)
-        await modal.wait()
-
-        if not modal.is_submitted:
-            raise KnownError("Modal not submitted correctly")
-
-        active_interaction = modal.new_interaction
-        if (
-            await UpdateStore(
-                active_interaction,
-                objects.store,
-                modal.submitted_store_name,
-                modal.submitted_store_address,
-                modal.submitted_melee_id,
-                modal.submitted_melee_secret,
-            )
-            is None
-        ):
-            raise KnownError(f"Unable to update store: {objects.store.discord_id}")
-
-        if not await UpdateApprovedHubs(
-            objects.store, objects.game, objects.format, modal.submitted_hubs
-        ):
-            raise KnownError("Unable to update approved hubs")
 
     if objects.hub:
         if objects.store:
@@ -83,6 +63,42 @@ async def UpdateDetails(
         return await _UpdateHubProfile(bot, active_interaction, objects.hub)
 
     return ProfileUpdateResult(active_interaction, "Discord profile updated!")
+
+
+async def _update_store_profile(
+    bot: commands.Bot,
+    interaction: Interaction,
+    store: Store,
+    game: Game | None,
+    format: Format | None,
+) -> Interaction:
+    modal = await StoreProfileModal.create(bot, store, game, format)
+    await interaction.response.send_modal(modal)
+    await modal.wait()
+
+    if not modal.is_submitted:
+        raise KnownError("Modal not submitted correctly")
+
+    submitted_interaction = modal.new_interaction
+    if (
+        await UpdateStore(
+            submitted_interaction,
+            store,
+            modal.submitted_store_name,
+            modal.submitted_store_address,
+            modal.submitted_melee_id,
+            modal.submitted_melee_secret,
+        )
+        is None
+    ):
+        raise KnownError(f"Unable to update store: {store.discord_id}")
+
+    if not await UpdateApprovedHubs(
+        store, game, format, modal.submitted_hubs
+    ):
+        raise KnownError("Unable to update approved hubs")
+
+    return submitted_interaction
 
 
 async def _UpdateHubProfile(

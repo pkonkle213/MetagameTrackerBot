@@ -64,6 +64,47 @@ class ProfileUpdateServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsInstance(result.view, hub_profile_update.HubProfileContinuationView)
         self.assertIn("Continue", result.message)
 
+    async def test_store_only_context_updates_without_hub_continuation(self):
+        store = SimpleNamespace(discord_id=10)
+        submitted_interaction = SimpleNamespace()
+        modal = SimpleNamespace(
+            is_submitted=True,
+            new_interaction=submitted_interaction,
+            submitted_store_name="Updated store",
+            submitted_store_address="Address",
+            submitted_melee_id=None,
+            submitted_melee_secret=None,
+            submitted_hubs=[],
+            wait=AsyncMock(),
+        )
+        interaction = make_interaction(
+            SimpleNamespace(store=store, hub=None, game=None, format=None)
+        )
+        store_modal_factory = SimpleNamespace(create=AsyncMock(return_value=modal))
+        bot = Mock()
+
+        with (
+            patch.object(store_services, "StoreProfileModal", store_modal_factory),
+            patch.object(
+                store_services, "UpdateStore", new=AsyncMock(return_value=10)
+            ) as update_store,
+            patch.object(
+                store_services,
+                "UpdateApprovedHubs",
+                new=AsyncMock(return_value=True),
+            ),
+        ):
+            result = await store_services.UpdateDetails(bot, interaction)
+
+        store_modal_factory.create.assert_awaited_once_with(
+            bot, store, None, None
+        )
+        interaction.response.send_modal.assert_awaited_once_with(modal)
+        update_store.assert_awaited_once()
+        self.assertEqual(result.interaction, submitted_interaction)
+        self.assertIsNone(result.view)
+        self.assertEqual(result.message, "Discord profile updated!")
+
     async def test_hub_only_context_updates_without_a_store_modal(self):
         hub = SimpleNamespace(discord_id=20)
         submitted_interaction = SimpleNamespace()
