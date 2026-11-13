@@ -1,7 +1,7 @@
 from discord import Interaction
 from discord.ext import commands
 
-from application.archetype_submission import prepare_archetype_submission
+from application.archetype_submission import execute_archetype_submission
 import settings
 from api_calls.moxfield_decklist import GetMoxfieldArchetype
 from custom_errors import KnownError
@@ -59,17 +59,18 @@ async def SubmitArchetype(
     async def import_deck(link: str) -> tuple[str, str, bool]:
         return await Moxfield(link, event, format, player_name)
 
-    prepared = await prepare_archetype_submission(
+    async def save_candidate(candidate: str) -> None:
+        await SaveArchetypeSubmission(
+            interaction, event, player_name, candidate, is_submitter
+        )
+
+    prepared = await execute_archetype_submission(
         archetype=archetype,
         moxfield_link=moxfield_link,
         validate_candidate=validate_candidate,
         import_deck=import_deck,
+        save_candidate=save_candidate,
     )
-
-    for archetype_to_save in prepared.archetypes:
-        await SaveArchetypeSubmission(
-            interaction, event, player_name, archetype_to_save, is_submitter
-        )
 
     await NotifyArchetypeSubmission(
         bot,

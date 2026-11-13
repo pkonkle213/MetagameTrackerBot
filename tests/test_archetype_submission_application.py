@@ -1,7 +1,10 @@
 import unittest
 from unittest.mock import AsyncMock
 
-from application.archetype_submission import prepare_archetype_submission
+from application.archetype_submission import (
+    execute_archetype_submission,
+    prepare_archetype_submission,
+)
 
 
 class ArchetypeSubmissionApplicationTests(unittest.IsolatedAsyncioTestCase):
@@ -47,6 +50,23 @@ class ArchetypeSubmissionApplicationTests(unittest.IsolatedAsyncioTestCase):
         )
 
         self.assertEqual(result.archetypes, ("Imported Deck",))
+
+    async def test_execute_saves_each_candidate_in_order(self):
+        saved = []
+
+        async def save(candidate):
+            saved.append(candidate)
+
+        result = await execute_archetype_submission(
+            archetype="User Deck",
+            moxfield_link="deck-id",
+            validate_candidate=AsyncMock(),
+            import_deck=AsyncMock(return_value=("Imported Deck", "", True)),
+            save_candidate=save,
+        )
+
+        self.assertEqual(saved, ["Imported Deck", "User Deck"])
+        self.assertEqual(result.archetypes, ("Imported Deck", "User Deck"))
 
 
 if __name__ == "__main__":
