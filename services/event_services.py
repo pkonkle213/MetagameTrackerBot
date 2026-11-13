@@ -5,6 +5,23 @@ from tuple_conversions import Format, Game, Store, Event, ViewButtonEnum
 from views.confirm_event import ConfirmEvent
 from data.data_input_menus import GetEventTypes, GetPreviousEvents
 
+
+def _build_event_confirmation_message(event: Event, input_name: str) -> str:
+    if event.event_type_id == 1:
+        event_type_name = "Weekly"
+    elif event.event_type_id == 2:
+        event_type_name = "Tournament"
+    else:
+        event_type_name = "League"
+
+    return f"""```
+Event Name: {event.event_name}
+Event Date: {event.event_date.strftime("%m/%d/%Y")}
+Event Type: {event_type_name}
+Data Submission Type: {input_name}```
+Is this correct?"""
+
+
 # Name update: SelectOrCreateEvent
 async def EventForData(
     interaction: Interaction,
@@ -27,22 +44,11 @@ async def EventForData(
     input_type = data_submission_type
     input_name = modal.data_submission_type_name
 
-    if selected_event.event_type_id == 1:
-        event_type_name = "Weekly"
-    elif selected_event.event_type_id == 2:
-        event_type_name = "Tournament"
-    else:
-        event_type_name = "League"
-
-    event_output = f"""```
-Event Name: {selected_event.event_name}
-Event Date: {selected_event.event_date.strftime("%m/%d/%Y")}
-Event Type: {event_type_name}
-Data Submission Type: {input_name}```"""
-
     view = ConfirmEvent()
     await interaction.followup.send(
-        f"{event_output}\nIs this correct?", view=view, ephemeral=True
+        _build_event_confirmation_message(selected_event, input_name),
+        view=view,
+        ephemeral=True,
     )
     if await view.wait():
         raise KnownError("Event confirmation timed out. No data was submitted.")

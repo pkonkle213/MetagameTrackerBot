@@ -9,6 +9,32 @@ from services import event_services
 from tuple_conversions import DataInputEnum, GameEnum
 
 
+class EventConfirmationMessageTests(unittest.TestCase):
+    def test_formats_event_type_date_and_selected_input_method(self):
+        expected_types = (
+            (1, "Weekly"),
+            (2, "Tournament"),
+            (99, "League"),
+        )
+
+        for event_type_id, expected_name in expected_types:
+            with self.subTest(event_type_id=event_type_id):
+                event = SimpleNamespace(
+                    event_type_id=event_type_id,
+                    event_name="Weekly Event",
+                    event_date=date(2026, 1, 10),
+                )
+
+                message = event_services._build_event_confirmation_message(
+                    event, "Manual"
+                )
+
+                self.assertIn("Event Date: 01/10/2026", message)
+                self.assertIn(f"Event Type: {expected_name}", message)
+                self.assertIn("Data Submission Type: Manual", message)
+                self.assertTrue(message.endswith("Is this correct?"))
+
+
 class EventSelectionServiceTests(unittest.IsolatedAsyncioTestCase):
     def submission_modal(self, game_id):
         return SubmitEventModal(
