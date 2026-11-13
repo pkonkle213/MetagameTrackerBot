@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from discord.ui import View
 from services.input_services import ConvertInput
 from discord_messages import MessageUser
-from discord import Forbidden, Guild, Interaction, NotFound, utils
+from discord import CategoryChannel, Forbidden, Guild, Interaction, NotFound, utils
 from discord.ext import commands
 from custom_errors import KnownError
 from data.formats_data import AddFormatMap, GetFormatsByGameId
@@ -200,6 +200,40 @@ def MatchFormat(channel_name: str, formats: list[Format]) -> Format | None:
             return format
 
 
+async def _map_category_and_channels(
+    guild_id: int,
+    category: CategoryChannel,
+    games: list[Game],
+) -> tuple[list[str], bool]:
+    output: list[str] = []
+    mapping = False
+    game = MatchGame(category.name, games)
+    if game is None:
+        return output, mapping
+
+    if await AddGameMap(guild_id, game.id, category.id):
+        mapping = True
+        output.append(
+            f"Game: {game.game_name.title()}, Category: {category.name} ({category.id})"
+        )
+
+    formats = await GetFormatsByGameId(game)
+    if formats:
+        for channel in category.channels:
+            format = MatchFormat(channel.name, formats)
+            if format is None:
+                continue
+
+            if await AddFormatMap(guild_id, format.id, channel.id):
+                mapping = True
+                output.append(
+                    f"Format: {format.format_name.title()}, "
+                    f"Channel: {channel.name} ({channel.id})"
+                )
+
+    return output, mapping
+
+
 async def MapCategoriesAndChannels(guild: Guild) -> tuple[list[str], bool]:
     """Sequentially maps the categories and channels in the guild"""
     try:
@@ -210,26 +244,11 @@ async def MapCategoriesAndChannels(guild: Guild) -> tuple[list[str], bool]:
             raise KnownError("No games found to automap")
 
         for category in guild.categories:
-            game = MatchGame(category.name, games)
-            if game:
-                result = await AddGameMap(guild.id, game.id, category.id)
-                if result:
-                    mapping = True
-                    output.append(
-                        f"Game: {game.game_name.title()}, Category: {category.name} ({category.id})"
-                    )
-
-                formats = await GetFormatsByGameId(game)
-                if formats:
-                    for channel in category.channels:
-                        format = MatchFormat(channel.name, formats)
-                        if format:
-                            result = await AddFormatMap(guild.id, format.id, channel.id)
-                            if result:
-                                mapping = True
-                                output.append(
-                                    f"Format: {format.format_name.title()}, Channel: {channel.name} ({channel.id})"
-                                )
+            category_output, category_mapped = await _map_category_and_channels(
+                guild.id, category, games
+            )
+            output.extend(category_output)
+            mapping = mapping or category_mapped
 
         return output, mapping
     except Exception:
