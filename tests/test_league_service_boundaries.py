@@ -7,9 +7,28 @@ from custom_errors import KnownError
 from input_modals.league_selector import GetLeague as GetSelectedLeague
 from services import league_input_modal_services as input_services
 from services import league_services
+from tuple_conversions import LeaderboardRace
 
 
 class LeagueServiceBoundaryTests(unittest.IsolatedAsyncioTestCase):
+    def test_leaderboard_race_frame_pivots_and_accumulates_points(self):
+        rows = [
+            LeaderboardRace(date(2026, 1, 1), "Player A", 2),
+            LeaderboardRace(date(2026, 1, 1), "Player B", 1),
+            LeaderboardRace(date(2026, 1, 2), "Player A", 1),
+        ]
+
+        result = league_services._build_leaderboard_race_frame(rows)
+
+        self.assertEqual(
+            result.loc["2026-01-02", "Player A"],
+            3,
+        )
+        self.assertEqual(
+            result.loc["2026-01-02", "Player B"],
+            1,
+        )
+
     def test_validate_rejects_non_numeric_top_cut(self):
         with self.assertRaisesRegex(KnownError, "Error creating league"):
             input_services.ValidateLeagueInput(

@@ -104,6 +104,16 @@ async def HubFullLeagueLeaderboard(league: League) -> list[TopPlayers]:
     return await GetHubFullLeagueLeaderboard(league)
 
 
+def _build_leaderboard_race_frame(
+    rows: list[LeaderboardRace],
+) -> pd.DataFrame:
+    frame = pd.DataFrame(rows, columns=["Date", "Player", "Points"])
+    frame = frame.groupby(["Date", "Player"])["Points"].sum().unstack()
+    frame = frame.fillna(0)
+    frame.index = pd.to_datetime(frame.index)
+    return frame.cumsum()
+
+
 async def LeagueTimeLapse(league: League) -> File:
     """Gets data for a racing leaderboard of a league"""
     rows = await GetLeaderboardTimeLapse(league)
@@ -111,12 +121,7 @@ async def LeagueTimeLapse(league: League) -> File:
     if len(rows) == 0:
         raise KnownError("No data found for this league")
 
-    df = pd.DataFrame(rows, columns=["Date", "Player", "Points"])
-
-    pivot_df = df.groupby(["Date", "Player"])["Points"].sum().unstack()
-    pivot_df = pivot_df.fillna(0)
-    pivot_df.index = pd.to_datetime(pivot_df.index)
-    pivot_df = pivot_df.cumsum()
+    pivot_df = _build_leaderboard_race_frame(rows)
     output_filename = "racing_bar_chart.mp4"
     create_league_chart_race(
         pivot_df,
