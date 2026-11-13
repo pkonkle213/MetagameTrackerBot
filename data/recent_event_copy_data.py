@@ -126,6 +126,116 @@ async def PreviewRecentEventCopy(
         return await _load_preview(cur, target_discord_id)
 
 
+def _validate_copy_preview(
+    preview: RecentEventCopyPreview,
+    current: RecentEventCopyPreview,
+) -> None:
+    if not current.target_is_registered or not current.target_is_store:
+        raise ValueError("The destination must exist in both discords and stores.")
+    if current.existing_target_event_count:
+        raise ValueError(
+            "The destination already has events in the last 12 weeks; "
+            "refusing a duplicate copy."
+        )
+    if current.event_ids != preview.event_ids:
+        raise ValueError(
+            "The source events changed after preview. Run the command "
+            "again to review an updated preview."
+        )
+    if (
+        current.event_count != preview.event_count
+        or current.pairing_count != preview.pairing_count
+        or current.submission_count != preview.submission_count
+    ):
+        raise ValueError(
+            "Related rows changed after preview. Run the command "
+            "again to review updated counts."
+        )
+    if not current.event_ids:
+        raise ValueError("No events were found in the last 12 weeks.")
+
+
+async def _copy_event(
+    cursor,
+    target_discord_id: int,
+    source_event: tuple[object, ...],
+) -> tuple[int, int]:
+    (
+        old_event_id,
+        event_date,
+        game_id,
+        format_id,
+        last_update,
+        event_type_id,
+        event_name,
+        custom_event_id,
+        created_at,
+        created_by,
+        league_id,
+        is_complete,
+    ) = source_event
+
+    await cursor.execute(
+        """
+        INSERT INTO public.events (
+            discord_id, event_date, game_id, format_id, last_update,
+            event_type_id, event_name, custom_event_id, created_at,
+            created_by, league_id, is_complete
+        )
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+        RETURNING id
+        """,
+        (
+            target_discord_id,
+            event_date,
+            game_id,
+            format_id,
+            last_update,
+            event_type_id,
+            event_name,
+            custom_event_id,
+            created_at,
+            created_by,
+            league_id,
+            is_complete,
+        ),
+    )
+    new_event_id = (await cursor.fetchone())[0]
+
+    await cursor.execute(
+        """
+        INSERT INTO public.pairings (
+            event_id, round_number, submitter_id, player1_name,
+            player1_game_wins, player2_name, player2_game_wins
+        )
+        SELECT %s, round_number, submitter_id, player1_name,
+               player1_game_wins, player2_name, player2_game_wins
+        FROM public.pairings
+        WHERE event_id = %s
+        """,
+        (new_event_id, old_event_id),
+    )
+    copied_pairings = cursor.rowcount
+
+    await cursor.execute(
+        """
+        INSERT INTO public.archetype_submissions (
+            event_id, player_name, archetype_played, date_submitted,
+            submitter_id, submitter_username, submitter_discord_id,
+            submitter_discord_name, reported, is_submitter
+        )
+        SELECT %s, player_name, archetype_played, date_submitted,
+               submitter_id, submitter_username,
+               submitter_discord_id, submitter_discord_name,
+               reported, is_submitter
+        FROM public.archetype_submissions
+        WHERE event_id = %s
+        """,
+        (new_event_id, old_event_id),
+    )
+    return copied_pairings, cursor.rowcount
+
+
 async def CopyRecentEventsToStore(
     preview: RecentEventCopyPreview,
 ) -> RecentEventCopyResult:
@@ -147,31 +257,7 @@ async def CopyRecentEventsToStore(
                 )
 
                 current = await _load_preview(cur, target_discord_id)
-                if not current.target_is_registered or not current.target_is_store:
-                    raise ValueError(
-                        "The destination must exist in both discords and stores."
-                    )
-                if current.existing_target_event_count:
-                    raise ValueError(
-                        "The destination already has events in the last 12 weeks; "
-                        "refusing a duplicate copy."
-                    )
-                if current.event_ids != preview.event_ids:
-                    raise ValueError(
-                        "The source events changed after preview. Run the command "
-                        "again to review an updated preview."
-                    )
-                if (
-                    current.event_count != preview.event_count
-                    or current.pairing_count != preview.pairing_count
-                    or current.submission_count != preview.submission_count
-                ):
-                    raise ValueError(
-                        "Related rows changed after preview. Run the command "
-                        "again to review updated counts."
-                    )
-                if not current.event_ids:
-                    raise ValueError("No events were found in the last 12 weeks.")
+                _validate_copy_preview(preview, current)
 
                 await cur.execute(
                     """
@@ -188,81 +274,12 @@ async def CopyRecentEventsToStore(
 
                 copied_pairings = 0
                 copied_submissions = 0
-                for event in source_events:
-                    (
-                        old_event_id,
-                        event_date,
-                        game_id,
-                        format_id,
-                        last_update,
-                        event_type_id,
-                        event_name,
-                        custom_event_id,
-                        created_at,
-                        created_by,
-                        league_id,
-                        is_complete,
-                    ) = event
-
-                    await cur.execute(
-                        """
-                        INSERT INTO public.events (
-                            discord_id, event_date, game_id, format_id, last_update,
-                            event_type_id, event_name, custom_event_id, created_at,
-                            created_by, league_id, is_complete
-                        )
-                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-                        RETURNING id
-                        """,
-                        (
-                            target_discord_id,
-                            event_date,
-                            game_id,
-                            format_id,
-                            last_update,
-                            event_type_id,
-                            event_name,
-                            custom_event_id,
-                            created_at,
-                            created_by,
-                            league_id,
-                            is_complete,
-                        ),
+                for source_event in source_events:
+                    pairings_count, submissions_count = await _copy_event(
+                        cur, target_discord_id, source_event
                     )
-                    new_event_id = (await cur.fetchone())[0]
-
-                    await cur.execute(
-                        """
-                        INSERT INTO public.pairings (
-                            event_id, round_number, submitter_id, player1_name,
-                            player1_game_wins, player2_name, player2_game_wins
-                        )
-                        SELECT %s, round_number, submitter_id, player1_name,
-                               player1_game_wins, player2_name, player2_game_wins
-                        FROM public.pairings
-                        WHERE event_id = %s
-                        """,
-                        (new_event_id, old_event_id),
-                    )
-                    copied_pairings += cur.rowcount
-
-                    await cur.execute(
-                        """
-                        INSERT INTO public.archetype_submissions (
-                            event_id, player_name, archetype_played, date_submitted,
-                            submitter_id, submitter_username, submitter_discord_id,
-                            submitter_discord_name, reported, is_submitter
-                        )
-                        SELECT %s, player_name, archetype_played, date_submitted,
-                               submitter_id, submitter_username,
-                               submitter_discord_id, submitter_discord_name,
-                               reported, is_submitter
-                        FROM public.archetype_submissions
-                        WHERE event_id = %s
-                        """,
-                        (new_event_id, old_event_id),
-                    )
-                    copied_submissions += cur.rowcount
+                    copied_pairings += pairings_count
+                    copied_submissions += submissions_count
 
                 if len(source_events) != current.event_count:
                     raise RuntimeError(
