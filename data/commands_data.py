@@ -1,6 +1,5 @@
 from custom_errors import KnownError
-from settings import DATABASE_URL
-from psycopg import AsyncConnection
+from infrastructure.database import database_connection
 
 
 async def GetHereCommands(
@@ -16,7 +15,7 @@ async def GetHereCommands(
     hub_is_paid: bool,
 ):
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor() as cur,
     ):
         command = f"""
@@ -67,7 +66,7 @@ async def GetUserCommands(
     hub_is_paid: bool,
 ):
     async with (
-        await AsyncConnection.connect(DATABASE_URL) as conn,
+        database_connection() as conn,
         conn.cursor() as cur,
     ):
         command = f"""
