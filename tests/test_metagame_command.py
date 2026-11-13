@@ -7,7 +7,7 @@ from commands.metagame_command import MetagameCommand
 
 
 class MetagameCommandTests(unittest.IsolatedAsyncioTestCase):
-    async def _run_command(self, objects, guild_id=123):
+    async def _run_command(self, objects, guild_id=123, metagame_label=None):
         interaction = SimpleNamespace(
             response=SimpleNamespace(defer=AsyncMock()),
             followup=SimpleNamespace(send=AsyncMock()),
@@ -28,12 +28,13 @@ class MetagameCommandTests(unittest.IsolatedAsyncioTestCase):
                 return_value=(date(2026, 1, 2), date(2026, 3, 4)),
             ),
             patch(
-                "commands.metagame_command.StoreMetagame",
-                new=AsyncMock(return_value=[object()]),
-            ),
-            patch(
-                "commands.metagame_command.FormatLockedMetagame",
-                new=AsyncMock(return_value=[object()]),
+                "commands.metagame_command.GetMetagameForContext",
+                new=AsyncMock(
+                    return_value=(
+                        [object()],
+                        metagame_label or objects.format.format_name.title(),
+                    )
+                ),
             ),
             patch(
                 "commands.metagame_command.BuildTableOutput",
@@ -69,7 +70,7 @@ class MetagameCommandTests(unittest.IsolatedAsyncioTestCase):
             region=SimpleNamespace(region_name="west"),
         )
 
-        _, build_table = await self._run_command(objects)
+        _, build_table = await self._run_command(objects, metagame_label="West")
 
         self.assertEqual(
             build_table.call_args.args[0],

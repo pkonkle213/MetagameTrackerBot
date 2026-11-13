@@ -7,14 +7,10 @@ from services.command_error_service import Error
 from services.date_functions import BuildDateRange, FormatDateRange
 from services.metagame_heatmap_services import SendMetagameHeatmap
 from services.metagame_services import (
-    FormatLockedMetagame,
-    GetWholeMetagame,
-    RegionLockedMetagame,
-    StoreMetagame,
+    GetMetagameForContext,
 )
-from checks import IsPaidUser, IsPaidStore
+from checks import IsPaidStore
 from settings import DATAGUILDID
-from tuple_conversions import GameEnum, MetagameResult
 from data.metagame_heatmap_data import GetMetagameHeatmap
 
 
@@ -54,44 +50,12 @@ class MetagameCommand(commands.Cog):
         if not interaction.channel_id:
             raise KnownError("Try a channel that has an id")
 
-        title_name = objects.format.format_name.title()
-        data: list[MetagameResult] = []
-        if interaction.guild_id == DATAGUILDID:
-            data = await GetWholeMetagame(
-                objects.game, objects.format, date_start, date_end
-            )
-        elif objects.store:
-            data = await StoreMetagame(
-                objects.store,
-                objects.game,
-                objects.format,
-                date_start,
-                date_end,
-            )
-        elif objects.hub and objects.hub.region_id:
-            data = await RegionLockedMetagame(
-                objects.hub,
-                objects.game,
-                objects.format,
-                date_start,
-                date_end,
-            )
-        elif objects.hub:
-            data = await FormatLockedMetagame(
-                objects.hub,
-                objects.region,
-                date_start,
-                date_end,
-            )
-            title_name = (
-                objects.region.region_name.title()
-                if objects.region
-                else f"General {title_name}"
-            )
-        else:
-            raise KnownError(
-                "This channel is not set up with a store or hub to view a metagame."
-            )
+        data, title_name = await GetMetagameForContext(
+            objects,
+            interaction.guild_id == DATAGUILDID,
+            date_start,
+            date_end,
+        )
 
         title = (
             f"{title_name} metagame from "
