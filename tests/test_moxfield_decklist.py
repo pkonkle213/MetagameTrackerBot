@@ -84,6 +84,28 @@ class GetMoxfieldArchetypeTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertNotIn("private upstream response", str(raised.exception))
 
+    async def test_request_timeout_is_reported_without_upstream_details(self):
+        with (
+            patch.object(
+                moxfield_decklist.requests,
+                "get",
+                side_effect=moxfield_decklist.requests.exceptions.Timeout(
+                    "private timeout detail"
+                ),
+            ),
+            self.assertRaisesRegex(
+                KnownError, "Unable to fetch the decklist"
+            ) as raised,
+        ):
+            await moxfield_decklist.GetMoxfieldArchetype(
+                "abc123",
+                SimpleNamespace(id=5),
+                SimpleNamespace(format_name="Standard"),
+                "Player One",
+            )
+
+        self.assertNotIn("private timeout detail", str(raised.exception))
+
     async def test_bare_deck_id_creates_canonical_link(self):
         response = SimpleNamespace(
             raise_for_status=lambda: None,
@@ -112,6 +134,10 @@ class GetMoxfieldArchetypeTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(
             get.call_args.args[0],
             "https://api2.moxfield.com/v2/decks/all/5KcCmfk36EmNMH2KXRxnSw",
+        )
+        self.assertEqual(
+            get.call_args.kwargs["timeout"],
+            moxfield_decklist.MOXFIELD_REQUEST_TIMEOUT_SECONDS,
         )
         add_deck.assert_awaited_once_with(
             "Player One",
