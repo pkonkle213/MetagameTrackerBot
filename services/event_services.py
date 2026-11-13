@@ -25,14 +25,7 @@ async def EventForData(
         raise KnownError("No event or input type was selected.")
 
     input_type = data_submission_type
-
-    #TODO: This could instead be a property of modal 
-    if input_type == 1:
-        input_name = "Manual"
-    elif input_type == 2:
-        input_name = "CSV"
-    else:
-        input_name = "Melee"
+    input_name = modal.data_submission_type_name
 
     if selected_event.event_type_id == 1:
         event_type_name = "Weekly"

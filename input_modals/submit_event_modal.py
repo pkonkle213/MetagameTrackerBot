@@ -92,6 +92,12 @@ class SubmitEventModal(discord.ui.Modal, title="Select Event"):
         )
         self.add_item(self.data_input)
 
+    @property
+    def data_submission_type_name(self) -> str | None:
+        if self.data_submission_type is None:
+            return None
+        return DataInputEnum(self.data_submission_type).name
+
     async def on_submit(self, interaction: discord.Interaction):
         self.submitted_event = SetEventInfo(
             int(self.continue_event.component.values[0]),

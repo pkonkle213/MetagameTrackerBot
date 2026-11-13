@@ -53,13 +53,12 @@ class MetagameCommand(commands.Cog):
         if not interaction.channel_id:
             raise KnownError("Try a channel that has an id")
 
-        title: str = ""
+        title_name = objects.format.format_name.title()
         data: list[MetagameResult] = []
         if interaction.guild_id == DATAGUILDID:
             data = await GetWholeMetagame(
                 objects.game, objects.format, date_start, date_end
             )
-            title = f"{objects.format.format_name.title()} metagame from {date_start.strftime('%-m/%-d')} to {date_end.strftime('%-m/%-d')}"
         elif objects.store:
             data = await StoreMetagame(
                 objects.store,
@@ -68,7 +67,6 @@ class MetagameCommand(commands.Cog):
                 date_start,
                 date_end,
             )
-            title = f"{objects.format.format_name.title()} metagame from {date_start.strftime('%-m/%-d')} to {date_end.strftime('%-m/%-d')}"
         elif objects.hub and objects.hub.region_id:
             data = await RegionLockedMetagame(
                 objects.hub,
@@ -77,7 +75,6 @@ class MetagameCommand(commands.Cog):
                 date_start,
                 date_end,
             )
-            title = f"{objects.format.format_name.title()} metagame from {date_start.strftime('%-m/%-d')} to {date_end.strftime('%-m/%-d')}"
         elif objects.hub:
             data = await FormatLockedMetagame(
                 objects.hub,
@@ -88,14 +85,17 @@ class MetagameCommand(commands.Cog):
             title_name = (
                 objects.region.region_name.title()
                 if objects.region
-                else "General " + objects.format.format_name.title()
+                else f"General {title_name}"
             )
-            title = f"{title_name} metagame from {date_start.strftime('%-m/%-d')} to {date_end.strftime('%-m/%-d')}"
         else:
             raise KnownError(
                 "This channel is not set up with a store or hub to view a metagame."
             )
 
+        title = (
+            f"{title_name} metagame from "
+            f"{date_start.strftime('%-m/%-d')} to {date_end.strftime('%-m/%-d')}"
+        )
         if len(data) == 0:
             await interaction.followup.send(
                 "No metagame data found for this discord and format"
