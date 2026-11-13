@@ -25,6 +25,10 @@ class TopPlayersServiceTests(unittest.IsolatedAsyncioTestCase):
                 "services.top_players_services.GetTopPlayerData",
                 new=AsyncMock(return_value=rows),
             ) as get_data,
+            patch(
+                "services.date_functions.GetToday",
+                return_value=date(2026, 6, 1),
+            ),
         ):
             result = await GetTopPlayers(objects, "", "")
 
@@ -32,7 +36,7 @@ class TopPlayersServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(
             result,
             OutputToBuild(
-                "Top Players from January 01 to December 31",
+                "Top Players from 01/01 to 12/31",
                 ["Rank", "Name", "Points", "Win %"],
                 rows,
             ),

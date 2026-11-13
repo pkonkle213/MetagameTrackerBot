@@ -1,4 +1,4 @@
-from services.date_functions import BuildDateRange
+from services.date_functions import BuildDateRange, FormatDateRange
 from data.store_attendance_data import GetStoreAttendance, GetHubAttendance
 from settings import DATAGUILDID
 from services.command_error_service import KnownError
@@ -17,6 +17,7 @@ async def GetAttendance(
     ):
         raise KnownError("No store, hub, game, or region found")
     date_start, date_end = BuildDateRange(start_date, end_date, objects.format)
+    display_start, display_end = FormatDateRange(date_start, date_end)
 
     headers = ["Date", "Event Name", "Players"]
     if not objects.format:
@@ -31,7 +32,7 @@ async def GetAttendance(
             if objects.format
             else objects.game.game_name.title()
         )
-        title = f"{subject} attendance from {date_start.strftime('%m/%d/%Y')} to {date_end.strftime('%m/%d/%Y')}"
+        title = f"{subject} attendance from {display_start} to {display_end}"
     elif objects.hub:
         data = await GetHubAttendance(
             objects.hub,
@@ -41,7 +42,7 @@ async def GetAttendance(
             date_start,
             date_end,
         )
-        title = f"Attendance from {date_start} to {date_end}"
+        title = f"Attendance from {display_start} to {display_end}"
         headers.insert(1, "Store")
 
     return OutputToBuild(title, headers, data)

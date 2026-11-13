@@ -59,6 +59,10 @@ class DownloadDataServiceAsyncTests(unittest.IsolatedAsyncioTestCase):
                 "GetPlayerPairingData",
                 new=AsyncMock(return_value=[]),
             ) as get_pairings,
+            patch(
+                "services.date_functions.GetToday",
+                return_value=date(2026, 6, 1),
+            ),
         ):
             message, files = await download_data_services.GetPlayerData(
                 objects, 88, "01/01/2026", "01/07/2026"
@@ -70,7 +74,7 @@ class DownloadDataServiceAsyncTests(unittest.IsolatedAsyncioTestCase):
         get_pairings.assert_awaited_once_with(
             store, game, format, start, end, 88
         )
-        self.assertIn("Example Store between 01/01/2026 and 01/07/2026", message)
+        self.assertIn("Example Store between 01/01 and 01/07", message)
         self.assertEqual(files, [])
 
 

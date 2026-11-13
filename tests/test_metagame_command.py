@@ -20,6 +20,10 @@ class MetagameCommandTests(unittest.IsolatedAsyncioTestCase):
         with (
             patch("commands.metagame_command.DATAGUILDID", -1),
             patch(
+                "services.date_functions.GetToday",
+                return_value=date(2026, 6, 1),
+            ),
+            patch(
                 "commands.metagame_command.BuildDateRange",
                 return_value=(date(2026, 1, 2), date(2026, 3, 4)),
             ),
@@ -53,7 +57,7 @@ class MetagameCommandTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(
             build_table.call_args.args[0],
-            "Standard metagame from 1/2 to 3/4",
+            "Standard metagame from 01/02 to 03/04",
         )
 
     async def test_hub_region_title_uses_shared_date_format(self):
@@ -69,7 +73,7 @@ class MetagameCommandTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(
             build_table.call_args.args[0],
-            "West metagame from 1/2 to 3/4",
+            "West metagame from 01/02 to 03/04",
         )
 
 

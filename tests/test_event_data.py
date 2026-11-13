@@ -174,6 +174,11 @@ class EventRepositoryTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(
             connection.fake_cursor.parameters, [None, 222, 3, 4, 5, 2, 2]
         )
+        self.assertIn("--Region Locked Hubs", connection.fake_cursor.command)
+        self.assertIn("h.region_id = s.region_id", connection.fake_cursor.command)
+        self.assertIn("c.region_id = h.region_id", connection.fake_cursor.command)
+        self.assertIn("c.game_id = e.game_id", connection.fake_cursor.command)
+        self.assertIn("c.format_id = e.format_id", connection.fake_cursor.command)
 
 
 if __name__ == "__main__":

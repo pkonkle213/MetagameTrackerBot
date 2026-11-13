@@ -4,7 +4,7 @@ from discord.ext import commands
 from custom_errors import KnownError
 from output_builder import BuildTableOutput
 from services.command_error_service import Error
-from services.date_functions import BuildDateRange
+from services.date_functions import BuildDateRange, FormatDateRange
 from services.metagame_heatmap_services import SendMetagameHeatmap
 from services.metagame_services import (
     FormatLockedMetagame,
@@ -49,6 +49,7 @@ class MetagameCommand(commands.Cog):
             )
 
         date_start, date_end = BuildDateRange(start_date, end_date, objects.format)
+        display_start, display_end = FormatDateRange(date_start, date_end)
 
         if not interaction.channel_id:
             raise KnownError("Try a channel that has an id")
@@ -94,7 +95,7 @@ class MetagameCommand(commands.Cog):
 
         title = (
             f"{title_name} metagame from "
-            f"{date_start.strftime('%-m/%-d')} to {date_end.strftime('%-m/%-d')}"
+            f"{display_start} to {display_end}"
         )
         if len(data) == 0:
             await interaction.followup.send(
@@ -126,6 +127,7 @@ class MetagameCommand(commands.Cog):
             )
 
         date_start, date_end = BuildDateRange(start_date, end_date, objects.format, 52)
+        display_start, display_end = FormatDateRange(date_start, date_end)
 
         if interaction.guild_id == DATAGUILDID:
             scope, scope_id = "data", None
@@ -155,8 +157,7 @@ class MetagameCommand(commands.Cog):
 
         title = (
             f"{objects.format.format_name.title()} metagame heatmap "
-            f"from {date_start.strftime('%-m/%-d/%Y')} to "
-            f"{date_end.strftime('%-m/%-d/%Y')}"
+            f"from {display_start} to {display_end}"
         )
         await SendMetagameHeatmap(interaction, title, rows)
 

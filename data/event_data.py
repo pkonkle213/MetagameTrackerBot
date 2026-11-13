@@ -210,7 +210,6 @@ async def DeleteStandingsFromEvent(event_id: int) -> None:
         await conn.commit()
 
 
-# TODO: Needs Region Locked Hubs
 async def GetEvents(
     store: Store | None,
     hub: Hub | None,
@@ -254,6 +253,35 @@ async def GetEvents(
           FROM
             events_view e
             INNER JOIN criteria c ON c.store_discord_id = e.discord_id
+            AND c.game_id = e.game_id
+            AND c.format_id = e.format_id
+          WHERE
+            e.event_date >= CURRENT_DATE - make_interval(weeks => %s)
+        )
+        UNION ALL
+        (
+          --Region Locked Hubs
+          SELECT
+            e.id,
+            e.custom_event_id,
+            e.discord_id,
+            e.event_date,
+            e.game_id,
+            e.format_id,
+            e.last_update,
+            s.store_name || ' - ' || e.event_name AS event_name,
+            e.event_type_id,
+            e.reported_as,
+            e.created_by,
+            e.created_at,
+            e.league_id,
+            e.is_complete
+          FROM
+            events_view e
+            INNER JOIN stores_view s ON s.discord_id = e.discord_id
+            INNER JOIN hubs_view h ON h.region_id = s.region_id
+            INNER JOIN criteria c ON c.hub_discord_id = h.discord_id
+            AND c.region_id = h.region_id
             AND c.game_id = e.game_id
             AND c.format_id = e.format_id
           WHERE

@@ -6,9 +6,6 @@ from tuple_conversions import Format
 TIMEZONE = pytz.timezone("America/New_York")
 
 
-# TODO: Can this also return the formatting that should be used for the dates?
-# If the yeras are not both equal to the current year, then we should use the full date format
-# Otherwise, we can use the month/day format
 def BuildDateRange(
     start_date: str, end_date: str, format: Format | None = None, weeks: int = 8
 ) -> tuple[date, date]:
@@ -21,6 +18,16 @@ def BuildDateRange(
     if date_start > date_end:
         raise KnownError("The start date cannot be after the end date")
     return date_start, date_end
+
+
+def FormatDateRange(date_start: date, date_end: date) -> tuple[str, str]:
+    """Format dates without years only when both are in the current year."""
+    date_format = (
+        "%m/%d"
+        if date_start.year == date_end.year == GetToday().year
+        else "%m/%d/%Y"
+    )
+    return date_start.strftime(date_format), date_end.strftime(date_format)
 
 
 def GetStartDate(end_date: date, weeks: int) -> date:

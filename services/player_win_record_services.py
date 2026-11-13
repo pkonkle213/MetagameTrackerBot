@@ -1,6 +1,6 @@
 from tuple_conversions import InteractionObjects
 from data.player_data import GetStats
-from services.date_functions import BuildDateRange
+from services.date_functions import BuildDateRange, FormatDateRange
 from custom_errors import KnownError
 
 
@@ -10,6 +10,7 @@ async def PlayRecord(
     if not objects or not objects.store or not objects.game:
         raise KnownError("No store or game found")
     date_start, date_end = BuildDateRange(start_date, end_date, objects.format)
+    display_start, display_end = FormatDateRange(date_start, date_end)
     data = await GetStats(
         objects.store.discord_id,
         objects.game,
@@ -18,7 +19,7 @@ async def PlayRecord(
         date_start,
         date_end,
     )
-    title = f"Your Results From {date_start.strftime('%m/%d/%Y')} To {date_end.strftime('%m/%d/%Y')}"
+    title = f"Your Results From {display_start} To {display_end}"
     header = ["Archetype Name", "Wins", "Losses", "Draws", "Win %"]
     if not objects.format:
         header.insert(0, "Format")

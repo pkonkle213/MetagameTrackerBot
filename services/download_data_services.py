@@ -7,7 +7,7 @@ from discord import File
 
 from custom_errors import KnownError
 from tuple_conversions import InteractionObjects, Store
-from services.date_functions import BuildDateRange
+from services.date_functions import BuildDateRange, FormatDateRange
 from data.download_data import (
     GetStoreStandingData,
     GetStorePairingData,
@@ -18,9 +18,10 @@ from data.download_data import (
 
 def _BuildDownloadMessage(store: Store, date_start: date, date_end: date) -> str:
     name = store.store_name if store.store_name else store.discord_name
+    display_start, display_end = FormatDateRange(date_start, date_end)
     return (
         f"Here is the data for {name.title()} between "
-        f"{date_start.strftime('%m/%d/%Y')} and {date_end.strftime('%m/%d/%Y')}:"
+        f"{display_start} and {display_end}:"
     )
 
 

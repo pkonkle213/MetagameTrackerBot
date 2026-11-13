@@ -1,6 +1,6 @@
 from discord import Interaction, Member, Guild, User
 from data.archetype_data import GetUnknownArchetypes
-from services.date_functions import BuildDateRange
+from services.date_functions import BuildDateRange, FormatDateRange
 from checks import isMTSubmitter
 from services.command_error_service import KnownError
 from tuple_conversions import OutputToBuild, InteractionObjects
@@ -31,6 +31,7 @@ async def GetAllUnknown(
         date_start,
         date_end,
     )
-    title = f"Unknown Archetypes from {date_start.strftime('%m/%d/%Y')} to {date_end.strftime('%m/%d/%Y')}"
+    display_start, display_end = FormatDateRange(date_start, date_end)
+    title = f"Unknown Archetypes from {display_start} to {display_end}"
     headers = ["Date", "Event Name", "Player Name"]
     return OutputToBuild(title, headers, data)
