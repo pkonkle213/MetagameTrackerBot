@@ -27,7 +27,7 @@ for environment_key, default_value in {
 }.items():
     os.environ.setdefault(environment_key, default_value)
 
-from services import stripe_webhook_service
+from services import stripe_checkout_notifications, stripe_webhook_service
 
 
 class StripeWebhookRouteTests(unittest.IsolatedAsyncioTestCase):
@@ -124,12 +124,12 @@ class StripeWebhookRouteTests(unittest.IsolatedAsyncioTestCase):
                 return_value=True,
             ) as record_payment,
             patch.object(
-                stripe_webhook_service.apu,
+                stripe_checkout_notifications.apu,
                 "UpdatePaidStores",
                 new_callable=AsyncMock,
             ) as update_paid_stores,
             patch.object(
-                stripe_webhook_service.apu,
+                stripe_checkout_notifications.apu,
                 "UpdatePaidUsers",
                 new_callable=AsyncMock,
             ) as update_paid_users,
@@ -209,12 +209,12 @@ class StripeWebhookRouteTests(unittest.IsolatedAsyncioTestCase):
                 return_value=True,
             ) as record_payment,
             patch.object(
-                stripe_webhook_service.apu,
+                stripe_checkout_notifications.apu,
                 "UpdatePaidUsers",
                 new_callable=AsyncMock,
             ) as update_paid_users,
             patch.object(
-                stripe_webhook_service.apu,
+                stripe_checkout_notifications.apu,
                 "UpdatePaidStores",
                 new_callable=AsyncMock,
             ) as update_paid_stores,
@@ -265,12 +265,12 @@ class StripeWebhookRouteTests(unittest.IsolatedAsyncioTestCase):
                 return_value=False,
             ) as record_payment,
             patch.object(
-                stripe_webhook_service.apu,
+                stripe_checkout_notifications.apu,
                 "UpdatePaidUsers",
                 new_callable=AsyncMock,
             ) as update_paid_users,
             patch.object(
-                stripe_webhook_service.apu,
+                stripe_checkout_notifications.apu,
                 "UpdatePaidStores",
                 new_callable=AsyncMock,
             ) as update_paid_stores,
