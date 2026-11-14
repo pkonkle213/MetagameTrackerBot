@@ -27,7 +27,12 @@ for environment_key, default_value in {
 }.items():
     os.environ.setdefault(environment_key, default_value)
 
-from services import stripe_checkout_notifications, stripe_webhook_service
+from application import stripe_checkout_completion
+from services import (
+    stripe_checkout_notifications,
+    stripe_webhook_http,
+    stripe_webhook_service,
+)
 
 
 class StripeWebhookRouteTests(unittest.IsolatedAsyncioTestCase):
@@ -62,7 +67,7 @@ class StripeWebhookRouteTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_accepts_valid_signed_test_event(self):
         with patch.object(
-            stripe_webhook_service.settings,
+            stripe_webhook_http.settings,
             "STRIPE_WEBHOOK_SECRET",
             self.signing_secret,
         ):
@@ -101,24 +106,24 @@ class StripeWebhookRouteTests(unittest.IsolatedAsyncioTestCase):
         self.bot.fetch_user.return_value.send = AsyncMock()
         confirmation_channel = Mock()
         confirmation_channel.guild = SimpleNamespace(
-            id=stripe_webhook_service.settings.PAYMENT_CONFIRMATION_GUILD_ID
+            id=stripe_checkout_notifications.settings.PAYMENT_CONFIRMATION_GUILD_ID
         )
         confirmation_channel.send = AsyncMock()
         self.bot.get_channel.return_value = confirmation_channel
 
         with (
             patch.object(
-            stripe_webhook_service.settings,
+            stripe_webhook_http.settings,
             "STRIPE_WEBHOOK_SECRET",
             self.signing_secret,
             ),
             patch.object(
-                stripe_webhook_service.stripe.Webhook,
+                stripe_webhook_http.stripe.Webhook,
                 "construct_event",
                 return_value=Mock(to_dict=lambda: event),
             ),
             patch.object(
-                stripe_webhook_service.payments_data,
+                stripe_checkout_completion.payments_data,
                 "RecordPayment",
                 new_callable=AsyncMock,
                 return_value=True,
@@ -162,7 +167,7 @@ class StripeWebhookRouteTests(unittest.IsolatedAsyncioTestCase):
             user_confirmation,
         )
         self.bot.get_channel.assert_called_once_with(
-            stripe_webhook_service.settings.PAYMENT_CONFIRMATION_CHANNEL_ID
+            stripe_checkout_notifications.settings.PAYMENT_CONFIRMATION_CHANNEL_ID
         )
         confirmation_channel.send.assert_awaited_once()
         channel_confirmation = confirmation_channel.send.await_args.args[0]
@@ -193,17 +198,17 @@ class StripeWebhookRouteTests(unittest.IsolatedAsyncioTestCase):
 
         with (
             patch.object(
-                stripe_webhook_service.settings,
+                stripe_webhook_http.settings,
                 "STRIPE_WEBHOOK_SECRET",
                 self.signing_secret,
             ),
             patch.object(
-                stripe_webhook_service.stripe.Webhook,
+                stripe_webhook_http.stripe.Webhook,
                 "construct_event",
                 return_value=Mock(to_dict=lambda: event),
             ),
             patch.object(
-                stripe_webhook_service.payments_data,
+                stripe_checkout_completion.payments_data,
                 "RecordPayment",
                 new_callable=AsyncMock,
                 return_value=True,
@@ -249,17 +254,17 @@ class StripeWebhookRouteTests(unittest.IsolatedAsyncioTestCase):
 
         with (
             patch.object(
-                stripe_webhook_service.settings,
+                stripe_webhook_http.settings,
                 "STRIPE_WEBHOOK_SECRET",
                 self.signing_secret,
             ),
             patch.object(
-                stripe_webhook_service.stripe.Webhook,
+                stripe_webhook_http.stripe.Webhook,
                 "construct_event",
                 return_value=Mock(to_dict=lambda: event),
             ),
             patch.object(
-                stripe_webhook_service.payments_data,
+                stripe_checkout_completion.payments_data,
                 "RecordPayment",
                 new_callable=AsyncMock,
                 return_value=False,
@@ -302,17 +307,17 @@ class StripeWebhookRouteTests(unittest.IsolatedAsyncioTestCase):
 
         with (
             patch.object(
-                stripe_webhook_service.settings,
+                stripe_webhook_http.settings,
                 "STRIPE_WEBHOOK_SECRET",
                 self.signing_secret,
             ),
             patch.object(
-                stripe_webhook_service.stripe.Webhook,
+                stripe_webhook_http.stripe.Webhook,
                 "construct_event",
                 return_value=Mock(to_dict=lambda: event),
             ),
             patch.object(
-                stripe_webhook_service.payments_data,
+                stripe_checkout_completion.payments_data,
                 "RecordPayment",
                 new_callable=AsyncMock,
                 return_value=True,
@@ -327,9 +332,48 @@ class StripeWebhookRouteTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.status, 200)
         record_payment.assert_not_awaited()
 
+    async def test_invalid_checkout_event_maps_to_bad_request(self):
+        event = {
+            "id": None,
+            "type": "checkout.session.completed",
+            "data": {
+                "object": {
+                    "id": "cs_invalid",
+                    "mode": "subscription",
+                    "payment_status": "paid",
+                }
+            },
+        }
+        with (
+            patch.object(
+                stripe_webhook_http.settings,
+                "STRIPE_WEBHOOK_SECRET",
+                self.signing_secret,
+            ),
+            patch.object(
+                stripe_webhook_http.stripe.Webhook,
+                "construct_event",
+                return_value=Mock(to_dict=lambda: event),
+            ),
+            patch.object(
+                stripe_checkout_completion.payments_data,
+                "RecordPayment",
+                new_callable=AsyncMock,
+            ) as record_payment,
+        ):
+            response = await self.client.post(
+                "/stripe/webhook",
+                data="{}",
+                headers={"Stripe-Signature": "test-signature"},
+            )
+
+        self.assertEqual(response.status, 400)
+        self.assertEqual(await response.text(), "Invalid checkout event")
+        record_payment.assert_not_awaited()
+
     async def test_rejects_invalid_signature(self):
         with patch.object(
-            stripe_webhook_service.settings,
+            stripe_webhook_http.settings,
             "STRIPE_WEBHOOK_SECRET",
             self.signing_secret,
         ):
