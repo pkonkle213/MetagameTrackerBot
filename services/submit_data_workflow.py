@@ -15,6 +15,7 @@ from services.add_results_services import (
     AddStandingResults,
     ReplacePairingResults,
 )
+from application.event_data_submission import save_submission_results
 from services.convert_and_save_input import BuildFilePath
 from services.message_hubs_services import MessageHubs
 from services.object_storage_service import delete_file
@@ -90,30 +91,15 @@ async def SaveDataSubmission(
     data: DataConverted,
     submitter_id: int,
 ) -> Event:
-    if (
-        data.event_name is not None
-        and data.event_date is not None
-        and data.custom_event_id is not None
-    ):
-        updated = await UpdateEventDetails(
-            event.id, data.event_name, data.event_date, data.custom_event_id
-        )
-        if not updated:
-            raise KnownError("Unable to update event details.")
-        event = event._replace(
-            event_name=data.event_name,
-            event_date=data.event_date,
-            custom_event_id=data.custom_event_id,
-        )
-
-    if data.standings_data:
-        await AddStandingResults(event, data.standings_data, submitter_id)
-    elif data.pairings_data:
-        if data.replace_pairings:
-            await ReplacePairingResults(event, data.pairings_data, submitter_id)
-        else:
-            await AddPairingResults(event, data.pairings_data, submitter_id)
-    return event
+    return await save_submission_results(
+        event,
+        data,
+        submitter_id,
+        update_event_details=UpdateEventDetails,
+        add_standing_results=AddStandingResults,
+        add_pairing_results=AddPairingResults,
+        replace_pairing_results=ReplacePairingResults,
+    )
 
 
 def DiscardStagedSourceFiles(data: DataConverted) -> None:
