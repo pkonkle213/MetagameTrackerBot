@@ -3,6 +3,7 @@ from datetime import date
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
+from services import archetype_notification_service as notifications
 from services import event_reporting_progress_service as progress_service
 from services import submit_archetype_service as service
 from tuple_conversions import Event, PlayerArchetype
@@ -161,7 +162,7 @@ class CheckEventPercentageTests(unittest.IsolatedAsyncioTestCase):
             PlayerArchetype("Player Two", "Deck Two"),
         ]
 
-        message = service.BuildMessage(interaction, event, archetypes)
+        message = notifications.BuildMessage(interaction, event, archetypes)
 
         self.assertIn("Archetype submitted: Deck One", message)
         self.assertIn("For player name: Player One", message)
@@ -178,19 +179,19 @@ class ArchetypeNotificationRoutingTests(unittest.IsolatedAsyncioTestCase):
         event = SimpleNamespace(id=81, event_name="Weekly Event")
 
         with (
-            patch.object(service, "BuildMessage", return_value="submission"),
-            patch.object(service, "MessageStoreFeed", new=AsyncMock()),
+            patch.object(notifications, "BuildMessage", return_value="submission"),
+            patch.object(notifications, "MessageStoreFeed", new=AsyncMock()),
             patch.object(
-                service,
+                notifications,
                 "CheckEventPercentage",
                 new=AsyncMock(return_value=(None, None, 0)),
             ),
             patch.object(
-                service, "GetFormatMapByEvent", new=AsyncMock(return_value=None)
+                notifications, "GetFormatMapByEvent", new=AsyncMock(return_value=None)
             ),
         ):
-            with self.assertRaisesRegex(service.KnownError, "format map for event: 81"):
-                await service.NotifyArchetypeSubmission(
+            with self.assertRaisesRegex(notifications.KnownError, "format map for event: 81"):
+                await notifications.NotifyArchetypeSubmission(
                     object(), interaction, event, [], None, ""
                 )
 
@@ -199,17 +200,17 @@ class ArchetypeNotificationRoutingTests(unittest.IsolatedAsyncioTestCase):
         event = SimpleNamespace(discord_id=123, game_id=4)
         with (
             patch.object(
-                service, "GetArchetypeFeed", new=AsyncMock(return_value=None)
+                notifications, "GetArchetypeFeed", new=AsyncMock(return_value=None)
             ),
-            patch.object(service, "MessageChannel", new=AsyncMock()) as send,
+            patch.object(notifications, "MessageChannel", new=AsyncMock()) as send,
         ):
-            await service.MessageStoreFeed(bot, "message", event)
+            await notifications.MessageStoreFeed(bot, "message", event)
 
         send.assert_awaited_once_with(
             bot,
             "message",
-            service.settings.BOTGUILDID,
-            service.settings.CLAIMCHANNEL,
+            notifications.settings.BOTGUILDID,
+            notifications.settings.CLAIMCHANNEL,
         )
 
     async def test_store_feed_lookup_failure_is_not_misrouted_to_fallback(self):
@@ -217,14 +218,14 @@ class ArchetypeNotificationRoutingTests(unittest.IsolatedAsyncioTestCase):
         event = SimpleNamespace(discord_id=123, game_id=4)
         with (
             patch.object(
-                service,
+                notifications,
                 "GetArchetypeFeed",
                 new=AsyncMock(side_effect=RuntimeError("database unavailable")),
             ),
-            patch.object(service, "MessageChannel", new=AsyncMock()) as send,
+            patch.object(notifications, "MessageChannel", new=AsyncMock()) as send,
             self.assertRaisesRegex(RuntimeError, "database unavailable"),
         ):
-            await service.MessageStoreFeed(bot, "message", event)
+            await notifications.MessageStoreFeed(bot, "message", event)
 
         send.assert_not_awaited()
 
@@ -253,22 +254,22 @@ class ArchetypeNotificationRoutingTests(unittest.IsolatedAsyncioTestCase):
         chunks = ["```Event Details chunk 1```", "```Event Details chunk 2```"]
 
         with (
-            patch.object(service, "BuildMessage", return_value="submission"),
-            patch.object(service, "MessageStoreFeed", new=AsyncMock()),
+            patch.object(notifications, "BuildMessage", return_value="submission"),
+            patch.object(notifications, "MessageStoreFeed", new=AsyncMock()),
             patch.object(
-                service,
+                notifications,
                 "CheckEventPercentage",
                 new=AsyncMock(return_value=(None, chunks, 0)),
             ),
             patch.object(
-                service,
+                notifications,
                 "GetFormatMapByEvent",
                 new=AsyncMock(return_value=SimpleNamespace(channel_id=789)),
             ),
-            patch.object(service, "MessageChannel", new=AsyncMock()) as send_channel,
-            patch.object(service, "MessageHubs", new=AsyncMock()) as send_hubs,
+            patch.object(notifications, "MessageChannel", new=AsyncMock()) as send_channel,
+            patch.object(notifications, "MessageHubs", new=AsyncMock()) as send_hubs,
         ):
-            await service.NotifyArchetypeSubmission(
+            await notifications.NotifyArchetypeSubmission(
                 bot, interaction, event, [], None, ""
             )
 
