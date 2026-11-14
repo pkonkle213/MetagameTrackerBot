@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock, patch
 from custom_errors import KnownError
 from input_modals.league_selector import GetLeague as GetSelectedLeague
 from services import league_input_modal_services as input_services
-from services import league_services
+from services import league_race_service, league_services
 from tuple_conversions import LeaderboardRace
 
 
@@ -18,7 +18,7 @@ class LeagueServiceBoundaryTests(unittest.IsolatedAsyncioTestCase):
             LeaderboardRace(date(2026, 1, 2), "Player A", 1),
         ]
 
-        result = league_services._build_leaderboard_race_frame(rows)
+        result = league_race_service._build_leaderboard_race_frame(rows)
 
         self.assertEqual(
             result.loc["2026-01-02", "Player A"],
@@ -28,6 +28,43 @@ class LeagueServiceBoundaryTests(unittest.IsolatedAsyncioTestCase):
             result.loc["2026-01-02", "Player B"],
             1,
         )
+
+    async def test_league_time_lapse_renders_and_returns_video_file(self):
+        league = object()
+        rows = [
+            LeaderboardRace(date(2026, 1, 1), "Player A", 2),
+            LeaderboardRace(date(2026, 1, 2), "Player A", 1),
+        ]
+        video_file = object()
+
+        with (
+            patch.object(
+                league_race_service,
+                "GetLeaderboardTimeLapse",
+                new=AsyncMock(return_value=rows),
+            ),
+            patch.object(league_race_service, "create_league_chart_race") as render,
+            patch.object(league_race_service, "File", return_value=video_file) as make_file,
+        ):
+            result = await league_race_service.LeagueTimeLapse(league)
+
+        self.assertIs(result, video_file)
+        self.assertEqual(render.call_args.args[1], "racing_bar_chart.mp4")
+        self.assertEqual(render.call_args.args[0].loc["2026-01-02", "Player A"], 3)
+        make_file.assert_called_once_with(
+            "racing_bar_chart.mp4", filename="racing_bars.mp4"
+        )
+
+    async def test_league_time_lapse_rejects_empty_leaderboard(self):
+        with (
+            patch.object(
+                league_race_service,
+                "GetLeaderboardTimeLapse",
+                new=AsyncMock(return_value=[]),
+            ),
+            self.assertRaisesRegex(KnownError, "No data found for this league"),
+        ):
+            await league_race_service.LeagueTimeLapse(object())
 
     def test_validate_rejects_non_numeric_top_cut(self):
         with self.assertRaisesRegex(KnownError, "Error creating league"):

@@ -1,5 +1,3 @@
-from input_modals.hub_league_input_modal import HubLeagueInputModal
-import pandas as pd
 from data.metagame_data import GetHubLeagueMetagame, GetStoreLeagueMetagame
 from input_modals.league_selector import LeagueSelector
 from tuple_conversions import (
@@ -7,7 +5,6 @@ from tuple_conversions import (
     MetagameResult,
     TopPlayers,
     PlayerStanding,
-    LeaderboardRace,
     InteractionObjects,
 )
 from data.league_data import (
@@ -16,13 +13,16 @@ from data.league_data import (
     GetFullLeagueLeaderboard,
     GetStorePlayerStanding,
     GetHubPlayerStanding,
-    GetLeaderboardTimeLapse,
 )
 from custom_errors import KnownError
 from discord.ext import commands
-from discord import Interaction, File
+from discord import Interaction
 from input_modals.league_input_modal import LeagueInputModal
-from services.league_chart_race import create_league_chart_race
+from input_modals.hub_league_input_modal import HubLeagueInputModal
+from services.league_race_service import (
+    LeagueTimeLapse,
+    _build_leaderboard_race_frame,
+)
 
 
 async def SelectLeague(
@@ -102,38 +102,6 @@ async def HubLeagueLeaderboard(league: League) -> list[TopPlayers]:
 async def HubFullLeagueLeaderboard(league: League) -> list[TopPlayers]:
     """Displays the leaderboard of a league"""
     return await GetHubFullLeagueLeaderboard(league)
-
-
-def _build_leaderboard_race_frame(
-    rows: list[LeaderboardRace],
-) -> pd.DataFrame:
-    frame = pd.DataFrame(rows, columns=["Date", "Player", "Points"])
-    frame = frame.groupby(["Date", "Player"])["Points"].sum().unstack()
-    frame = frame.fillna(0)
-    frame.index = pd.to_datetime(frame.index)
-    return frame.cumsum()
-
-
-async def LeagueTimeLapse(league: League) -> File:
-    """Gets data for a racing leaderboard of a league"""
-    rows = await GetLeaderboardTimeLapse(league)
-
-    if len(rows) == 0:
-        raise KnownError("No data found for this league")
-
-    pivot_df = _build_leaderboard_race_frame(rows)
-    output_filename = "racing_bar_chart.mp4"
-    create_league_chart_race(
-        pivot_df,
-        output_filename,
-        n_bars=8,
-        title="League Points Leaders",
-        figsize=(6, 4),
-        period_length=1500,
-    )
-
-    file = File(output_filename, filename="racing_bars.mp4")
-    return file
 
 
 async def LeagueMetagame(league: League) -> list[MetagameResult]:
