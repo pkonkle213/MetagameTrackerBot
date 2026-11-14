@@ -8,6 +8,7 @@ from custom_errors import KnownError
 from incoming_message_conversions.melee import MeleePairingsResult
 from services import convert_and_save_input as convert_input
 from services import submit_data_workflow as workflow
+from services import event_submission_notifications as notifications
 from services.submit_data_services import BuildReviewOutput
 from tuple_conversions import (
     DataConverted,
@@ -503,13 +504,15 @@ class NewEventNotificationTests(unittest.IsolatedAsyncioTestCase):
 
         with (
             patch.object(
-                workflow, "MessageChannel", new_callable=AsyncMock
+                notifications, "MessageChannel", new_callable=AsyncMock
             ) as message_channel,
             patch.object(
-                workflow, "MessageHubs", new_callable=AsyncMock
+                notifications, "MessageHubs", new_callable=AsyncMock
             ) as message_hubs,
         ):
-            await workflow.NotifyNewEventSubmission(bot, interaction, STORE, event)
+            await notifications.NotifyNewEventSubmission(
+                bot, interaction, STORE, event
+            )
 
         message_channel.assert_awaited_once_with(
             bot,

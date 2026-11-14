@@ -6,7 +6,6 @@ from discord.ext import commands
 
 from custom_errors import KnownError
 from data.event_data import CompleteEvent, UpdateEventDetails
-from discord_messages import MessageChannel
 from input_modals.submit_csv_modal import SubmitCSVDataModal
 from input_modals.submit_data_modal import SubmitManualDataModal
 from input_modals.submit_melee_modal import SubmitMeleeDataModal
@@ -17,7 +16,7 @@ from services.add_results_services import (
 )
 from application.event_data_submission import save_submission_results
 from services.convert_and_save_input import BuildFilePath
-from services.message_hubs_services import MessageHubs
+from services.event_submission_notifications import NotifyNewEventSubmission
 from services.object_storage_service import delete_file
 from services.submit_data_services import BuildReviewOutput
 from tuple_conversions import (
@@ -118,31 +117,6 @@ def DiscardStagedSourceFiles(data: DataConverted) -> None:
             "Uploaded source files could not be cleaned up. "
             "No event results were saved."
         ) from failures[0]
-
-
-async def NotifyNewEventSubmission(
-    bot: commands.Bot,
-    interaction: Interaction,
-    store: Store,
-    event: Event,
-) -> None:
-    store_message = (
-        f"New data for {event.event_date.strftime('%B %-d')}'s "
-        f"{event.event_name} event has been submitted! Use the "
-        "`/submit archetype` command to input an archetype!"
-    )
-    event_date = event.event_date.strftime("%B %d")
-    hub_message = (
-        f"New event submitted for {store.store_name}: "
-        f"{event.event_name} ({event_date}). Waiting for archetypes..."
-    )
-    await MessageChannel(
-        bot,
-        store_message,
-        interaction.guild_id,
-        interaction.channel_id,
-    )
-    await MessageHubs(bot, event, hub_message)
 
 
 async def _request_data_confirmation(
