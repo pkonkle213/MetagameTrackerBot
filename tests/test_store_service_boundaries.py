@@ -3,7 +3,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
 from custom_errors import KnownError
-from services.store_services import (
+from services.store_registration_service import (
     AddDiscordToDatabase,
     AddStoreToDatabase,
     AssignStoreOwnerRoleInBotGuild,
@@ -21,7 +21,7 @@ class StoreServiceBoundaryTests(unittest.IsolatedAsyncioTestCase):
             owner=SimpleNamespace(name="Owner"),
         )
         with patch(
-            "services.store_services.AddDiscord",
+            "services.store_registration_service.AddDiscord",
             new=AsyncMock(return_value=None),
         ):
             with self.assertRaisesRegex(KnownError, "Unable to add discord: 123"):
@@ -30,7 +30,7 @@ class StoreServiceBoundaryTests(unittest.IsolatedAsyncioTestCase):
     async def test_missing_store_insert_becomes_user_facing_error(self):
         guild = SimpleNamespace(id=123)
         with patch(
-            "services.store_services.AddStore",
+            "services.store_registration_service.AddStore",
             new=AsyncMock(return_value=None),
         ):
             with self.assertRaisesRegex(KnownError, "Unable to add store: 123"):
@@ -40,10 +40,10 @@ class StoreServiceBoundaryTests(unittest.IsolatedAsyncioTestCase):
         guild = SimpleNamespace(id=123, categories=[])
         with (
             patch(
-                "services.store_services.GetGameOptions",
+                "services.store_registration_service.GetGameOptions",
                 new=AsyncMock(side_effect=RuntimeError("database unavailable")),
             ),
-            self.assertLogs("services.store_services", level="ERROR"),
+            self.assertLogs("services.store_registration_service", level="ERROR"),
         ):
             messages, mapped = await MapCategoriesAndChannels(guild)
 
@@ -57,15 +57,15 @@ class StoreServiceBoundaryTests(unittest.IsolatedAsyncioTestCase):
         )
         with (
             patch(
-                "services.store_services.AddDiscordToDatabase",
+                "services.store_registration_service.AddDiscordToDatabase",
                 new=AsyncMock(return_value="Done"),
             ),
             patch(
-                "services.store_services.AddStoreToDatabase",
+                "services.store_registration_service.AddStoreToDatabase",
                 new=AsyncMock(return_value=123),
             ),
             patch(
-                "services.store_services.MapCategoriesAndChannels",
+                "services.store_registration_service.MapCategoriesAndChannels",
                 new=AsyncMock(
                     return_value=(
                         ["Automapping failed; please map manually."],
@@ -74,11 +74,11 @@ class StoreServiceBoundaryTests(unittest.IsolatedAsyncioTestCase):
                 ),
             ),
             patch(
-                "services.store_services.CreateRole",
+                "services.store_registration_service.CreateRole",
                 new=AsyncMock(return_value=[]),
             ),
             patch(
-                "services.store_services.AssignStoreOwnerRoleInBotGuild",
+                "services.store_registration_service.AssignStoreOwnerRoleInBotGuild",
                 new=AsyncMock(return_value="Done"),
             ),
         ):
@@ -100,11 +100,11 @@ class StoreServiceBoundaryTests(unittest.IsolatedAsyncioTestCase):
 
         with (
             patch(
-                "services.store_services.AddDiscordToDatabase",
+                "services.store_registration_service.AddDiscordToDatabase",
                 new=AsyncMock(side_effect=RuntimeError("unexpected failure")),
             ),
             patch(
-                "services.store_services.MessageUser", new=AsyncMock()
+                "services.store_registration_service.MessageUser", new=AsyncMock()
             ) as message_user,
         ):
             result = await NewStoreRegistration(bot, guild)
