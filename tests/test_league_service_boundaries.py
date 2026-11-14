@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock, patch
 from custom_errors import KnownError
 from input_modals.league_selector import GetLeague as GetSelectedLeague
 from services import league_input_modal_services as input_services
-from services import league_race_service, league_services
+from services import league_race_service, league_reporting_service, league_services
 from tuple_conversions import LeaderboardRace
 
 
@@ -65,6 +65,40 @@ class LeagueServiceBoundaryTests(unittest.IsolatedAsyncioTestCase):
             self.assertRaisesRegex(KnownError, "No data found for this league"),
         ):
             await league_race_service.LeagueTimeLapse(object())
+
+    async def test_league_leaderboard_applies_top_cut(self):
+        league = SimpleNamespace(store_ids=[0], top_cut=1)
+        players = [object(), object()]
+        with patch.object(
+            league_reporting_service,
+            "GetFullLeagueLeaderboard",
+            new=AsyncMock(return_value=players),
+        ) as get_leaderboard:
+            result = await league_services.LeagueLeaderboard(league)
+
+        self.assertEqual(result, players[:1])
+        get_leaderboard.assert_awaited_once_with(league)
+
+    async def test_league_metagame_uses_hub_data_for_hub_league(self):
+        league = SimpleNamespace(store_ids=[1])
+        metagame = [object()]
+        with (
+            patch.object(
+                league_reporting_service,
+                "GetHubLeagueMetagame",
+                new=AsyncMock(return_value=metagame),
+            ) as get_hub_metagame,
+            patch.object(
+                league_reporting_service,
+                "GetStoreLeagueMetagame",
+                new=AsyncMock(),
+            ) as get_store_metagame,
+        ):
+            result = await league_services.LeagueMetagame(league)
+
+        self.assertEqual(result, metagame)
+        get_hub_metagame.assert_awaited_once_with(league)
+        get_store_metagame.assert_not_awaited()
 
     def test_validate_rejects_non_numeric_top_cut(self):
         with self.assertRaisesRegex(KnownError, "Error creating league"):
@@ -182,7 +216,7 @@ class LeagueServiceBoundaryTests(unittest.IsolatedAsyncioTestCase):
     async def test_missing_player_standing_becomes_service_error(self):
         with (
             patch.object(
-                league_services,
+                league_reporting_service,
                 "GetHubPlayerStanding",
                 new=AsyncMock(return_value=None),
             ),

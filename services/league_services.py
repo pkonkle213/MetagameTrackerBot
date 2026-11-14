@@ -1,27 +1,19 @@
-from data.metagame_data import GetHubLeagueMetagame, GetStoreLeagueMetagame
 from input_modals.league_selector import LeagueSelector
-from tuple_conversions import (
-    League,
-    MetagameResult,
-    TopPlayers,
-    PlayerStanding,
-    InteractionObjects,
-)
-from data.league_data import (
-    GetLeagues,
-    GetHubFullLeagueLeaderboard,
-    GetFullLeagueLeaderboard,
-    GetStorePlayerStanding,
-    GetHubPlayerStanding,
-)
+from tuple_conversions import League, InteractionObjects
+from data.league_data import GetLeagues
 from custom_errors import KnownError
 from discord.ext import commands
 from discord import Interaction
 from input_modals.league_input_modal import LeagueInputModal
 from input_modals.hub_league_input_modal import HubLeagueInputModal
-from services.league_race_service import (
-    LeagueTimeLapse,
-    _build_leaderboard_race_frame,
+from services.league_race_service import LeagueTimeLapse
+from services.league_reporting_service import (
+    FindPlayerStanding,
+    FullLeagueLeaderboard,
+    HubFullLeagueLeaderboard,
+    HubLeagueLeaderboard,
+    LeagueLeaderboard,
+    LeagueMetagame,
 )
 
 
@@ -67,51 +59,6 @@ async def SelectLeague(
         raise KnownError("League selection was not completed.")
 
     return modal.league
-
-
-async def FindPlayerStanding(
-    league: League, user_id: int, discord_id: int
-) -> PlayerStanding:
-    """Displays the player's standing in a league"""
-    if league.store_ids[0]:
-        standing = await GetHubPlayerStanding(league, user_id)
-    else:
-        standing = await GetStorePlayerStanding(league, user_id)
-    if standing is None:
-        raise KnownError("Unable to find player standing")
-    return standing
-
-
-async def LeagueLeaderboard(league: League) -> list[TopPlayers]:
-    """Displays the leaderboard of a league"""
-    top_players = await GetFullLeagueLeaderboard(league)
-    return top_players[: league.top_cut]
-
-
-async def FullLeagueLeaderboard(league: League) -> list[TopPlayers]:
-    """Displays the leaderboard of a league"""
-    return await GetFullLeagueLeaderboard(league)
-
-
-async def HubLeagueLeaderboard(league: League) -> list[TopPlayers]:
-    """Displays the leaderboard of a league"""
-    top_players = await GetHubFullLeagueLeaderboard(league)
-    return top_players[: league.top_cut]
-
-
-async def HubFullLeagueLeaderboard(league: League) -> list[TopPlayers]:
-    """Displays the leaderboard of a league"""
-    return await GetHubFullLeagueLeaderboard(league)
-
-
-async def LeagueMetagame(league: League) -> list[MetagameResult]:
-    """Displays the metagame of a league"""
-    data: list[MetagameResult] = []
-    if league.store_ids[0]:
-        data = await GetHubLeagueMetagame(league)
-    else:
-        data = await GetStoreLeagueMetagame(league)
-    return data
 
 
 async def ViewLeague(
