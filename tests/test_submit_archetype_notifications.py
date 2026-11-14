@@ -3,6 +3,7 @@ from datetime import date
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
+from services import event_reporting_progress_service as progress_service
 from services import submit_archetype_service as service
 from tuple_conversions import Event, PlayerArchetype
 
@@ -28,14 +29,14 @@ class CheckEventPercentageTests(unittest.IsolatedAsyncioTestCase):
 
         with (
             patch.object(
-                service,
+                progress_service,
                 "GetEventReportedPercentage",
                 new=AsyncMock(return_value=0.76),
             ),
-            patch.object(service, "UpdateEvent", new=AsyncMock(return_value=1)) as update,
+            patch.object(progress_service, "UpdateEvent", new=AsyncMock(return_value=1)) as update,
         ):
             public_output, full_event, updates_counted = (
-                await service.CheckEventPercentage(event)
+                await progress_service.CheckEventPercentage(event)
             )
 
         self.assertEqual(updates_counted, 3)
@@ -63,16 +64,16 @@ class CheckEventPercentageTests(unittest.IsolatedAsyncioTestCase):
 
         with (
             patch.object(
-                service,
+                progress_service,
                 "GetEventReportedPercentage",
                 new=AsyncMock(return_value=None),
             ),
             self.assertRaisesRegex(
-                service.KnownError,
+                progress_service.KnownError,
                 "Unable to get event 1's reported percentage",
             ),
         ):
-            await service.CheckEventPercentage(event)
+            await progress_service.CheckEventPercentage(event)
 
     async def test_missing_event_update_raises_known_error_in_service(self):
         event = Event(
@@ -94,16 +95,16 @@ class CheckEventPercentageTests(unittest.IsolatedAsyncioTestCase):
 
         with (
             patch.object(
-                service,
+                progress_service,
                 "GetEventReportedPercentage",
                 new=AsyncMock(return_value=0.76),
             ),
             patch.object(
-                service, "UpdateEvent", new=AsyncMock(return_value=None)
+                progress_service, "UpdateEvent", new=AsyncMock(return_value=None)
             ),
-            self.assertRaisesRegex(service.KnownError, "Unable to update event 1"),
+            self.assertRaisesRegex(progress_service.KnownError, "Unable to update event 1"),
         ):
-            await service.CheckEventPercentage(event)
+            await progress_service.CheckEventPercentage(event)
 
     async def test_returns_every_chunk_for_a_completed_event(self):
         event = Event(
@@ -126,20 +127,20 @@ class CheckEventPercentageTests(unittest.IsolatedAsyncioTestCase):
 
         with (
             patch.object(
-                service,
+                progress_service,
                 "GetEventReportedPercentage",
                 new=AsyncMock(return_value=1.0),
             ),
-            patch.object(service, "UpdateEvent", new=AsyncMock(return_value=1)),
-            patch.object(service, "OneEventDetails", new=AsyncMock(return_value=table)),
+            patch.object(progress_service, "UpdateEvent", new=AsyncMock(return_value=1)),
+            patch.object(progress_service, "OneEventDetails", new=AsyncMock(return_value=table)),
             patch.object(
-                service,
+                progress_service,
                 "BuildTableOutput",
                 return_value=["```Event Details chunk 1```", "```Event Details chunk 2```"],
             ),
         ):
             followup, full_event, updates_counted = (
-                await service.CheckEventPercentage(event)
+                await progress_service.CheckEventPercentage(event)
             )
 
         self.assertIn("fully reported", followup)

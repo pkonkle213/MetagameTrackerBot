@@ -1,5 +1,3 @@
-import logging
-
 from discord import Interaction
 from discord.ext import commands
 
@@ -8,11 +6,10 @@ import settings
 from api_calls.moxfield_decklist import GetMoxfieldArchetype
 from custom_errors import KnownError
 from data.archetype_data import BulkAddArchetypes, PlayerInEvent
-from data.claim_result_data import GetEventReportedPercentage, UpdateEvent
 from data.store_data import GetArchetypeFeed, GetFormatMapByEvent
 from discord_messages import MessageChannel
-from output_builder import BuildTableOutput
 from services.ban_word_services import CanSubmitArchetypes, ContainsBadWord
+from services.event_reporting_progress_service import CheckEventPercentage
 from services.message_hubs_services import MessageHubs
 from services.one_event_details import OneEventDetails
 from tuple_conversions import (
@@ -23,9 +20,6 @@ from tuple_conversions import (
     PlayerArchetype,
     Store,
 )
-
-logger = logging.getLogger(__name__)
-
 
 async def Moxfield(
     link: str, event: Event, format: Format, player_name: str
@@ -203,37 +197,15 @@ def BuildMessage(
     return "\n".join(message_parts)
 
 
-async def CheckEventPercentage(
-    event: Event,
-) -> tuple[str | None, list[str] | None, int]:
-    followup: str | None = None
-    final: list[str] | None = None
-    percent_reported = await GetEventReportedPercentage(event.id)
-    if percent_reported is None:
-        raise KnownError(f"Unable to get event {event.id}'s reported percentage")
-
-    target_update = min(4, int(percent_reported * 4))
-    updates_counted = max(0, target_update - event.last_update)
-    logger.debug(
-        "Calculated event reporting milestone",
-        extra={
-            "event_id": event.id,
-            "target_update": target_update,
-            "updates_counted": updates_counted,
-        },
-    )
-
-    if updates_counted:
-        for _ in range(updates_counted):
-            updated_event_id = await UpdateEvent(event.id, target_update)
-            if updated_event_id is None:
-                raise KnownError(f"Unable to update event {event.id}")
-
-        str_date = event.event_date.strftime("%B %-d")
-        if event.last_update + updates_counted < 4:
-            followup = f"Congratulations! {str_date}'s {event.event_name} is now {percent_reported:.0%} reported!"
-        elif event.is_complete:
-            followup = f"Congratulations! {str_date}'s {event.event_name} is now fully reported! Thank you to all who reported their archetypes!"
-            table = await OneEventDetails(event)
-            final = BuildTableOutput(table.title, table.headers, table.data)
-    return followup, final, updates_counted
+__all__ = [
+    "Moxfield",
+    "SubmitArchetype",
+    "ValidateArchetypeContext",
+    "ValidateArchetypeSubmission",
+    "SaveArchetypeSubmission",
+    "NotifyArchetypeSubmission",
+    "MessageStoreFeed",
+    "BuildMessage",
+    "CheckEventPercentage",
+    "OneEventDetails",
+]
