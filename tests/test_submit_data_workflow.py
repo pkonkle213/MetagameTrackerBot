@@ -7,6 +7,7 @@ from commands.submit_commands import SubmitDataAndArchetypes as SubmitDataChecke
 from custom_errors import KnownError
 from incoming_message_conversions.melee import MeleePairingsResult
 from services import convert_and_save_input as convert_input
+from services import submit_data_review_service as review_service
 from services import submit_data_workflow as workflow
 from services import event_submission_notifications as notifications
 from services.submit_data_services import BuildReviewOutput
@@ -59,17 +60,17 @@ class BuildDataModalTests(unittest.TestCase):
     def test_selects_manual_csv_and_melee_modals_with_expected_paths(self):
         event = make_event()
         cases = (
-            (DataInputEnum.Manual.value, workflow.SubmitManualDataModal, "ManualInput.txt"),
-            (DataInputEnum.CSV.value, workflow.SubmitCSVDataModal, "CSVInput.txt"),
-            (DataInputEnum.Melee.value, workflow.SubmitMeleeDataModal, "MeleeInput.txt"),
+            (DataInputEnum.Manual.value, review_service.SubmitManualDataModal, "ManualInput.txt"),
+            (DataInputEnum.CSV.value, review_service.SubmitCSVDataModal, "CSVInput.txt"),
+            (DataInputEnum.Melee.value, review_service.SubmitMeleeDataModal, "MeleeInput.txt"),
         )
 
         for input_type, expected_modal, filename in cases:
             with self.subTest(input_type=input_type):
                 with patch.object(
-                    workflow, "BuildFilePath", return_value=f"/upload/{filename}"
+                    review_service, "BuildFilePath", return_value=f"/upload/{filename}"
                 ) as build_path:
-                    modal = workflow.BuildDataModal(
+                    modal = review_service.BuildDataModal(
                         input_type, event, STORE, GAME, FORMAT
                     )
 
@@ -82,7 +83,7 @@ class BuildDataModalTests(unittest.TestCase):
 
     def test_unknown_input_type_is_rejected(self):
         with self.assertRaisesRegex(KnownError, "Unknown input type"):
-            workflow.BuildDataModal(999, make_event(), STORE, GAME, FORMAT)
+            review_service.BuildDataModal(999, make_event(), STORE, GAME, FORMAT)
 
 
 class ReviewAndPersistenceTests(unittest.IsolatedAsyncioTestCase):
@@ -134,10 +135,10 @@ class ReviewAndPersistenceTests(unittest.IsolatedAsyncioTestCase):
         next_modal = object()
 
         with (
-            patch.object(workflow, "BuildReviewOutput", return_value=["standings"]),
-            patch.object(workflow, "BuildDataModal", return_value=next_modal),
+            patch.object(review_service, "BuildReviewOutput", return_value=["standings"]),
+            patch.object(review_service, "BuildDataModal", return_value=next_modal),
         ):
-            output, view = workflow.BuildDataReview(
+            output, view = review_service.BuildDataReview(
                 data, make_event(), DataInputEnum.Manual.value, STORE, GAME, FORMAT
             )
 
@@ -150,10 +151,10 @@ class ReviewAndPersistenceTests(unittest.IsolatedAsyncioTestCase):
         data = DataConverted(PAIRINGS, None, None, None, None)
 
         with (
-            patch.object(workflow, "BuildReviewOutput", return_value=["pairings"]),
-            patch.object(workflow, "BuildDataModal", return_value=object()),
+            patch.object(review_service, "BuildReviewOutput", return_value=["pairings"]),
+            patch.object(review_service, "BuildDataModal", return_value=object()),
         ):
-            output, view = workflow.BuildDataReview(
+            output, view = review_service.BuildDataReview(
                 data,
                 make_event(reported_as=ReportedAsEnum.Standings.value),
                 DataInputEnum.CSV.value,
