@@ -1,13 +1,13 @@
 import unittest
 from unittest.mock import patch
 
-from services import submit_data_services
+from services import submit_data_presentation_service
 from tuple_conversions import DataConverted
 
 
 class BuildReviewOutputTests(unittest.TestCase):
     def test_error_only_data_returns_review_output(self):
-        result = submit_data_services.BuildReviewOutput(
+        result = submit_data_presentation_service.BuildReviewOutput(
             DataConverted(None, None, ["Invalid row"], None, None)
         )
 
@@ -23,11 +23,11 @@ class BuildReviewOutputTests(unittest.TestCase):
         )
 
         with patch.object(
-            submit_data_services,
+            submit_data_presentation_service,
             "BuildTableOutput",
             side_effect=[["Standings table"], ["Pairings table"]],
         ) as build_table:
-            result = submit_data_services.BuildReviewOutput(data)
+            result = submit_data_presentation_service.BuildReviewOutput(data)
 
         self.assertEqual(result, ["Standings table", "Pairings table"])
         self.assertEqual(build_table.call_count, 2)

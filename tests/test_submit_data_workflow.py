@@ -12,7 +12,7 @@ from services import submit_data_review_service as review_service
 from services import submit_data_workflow as workflow
 from services import event_submission_notifications as notifications
 from services import staged_source_cleanup_service as source_cleanup
-from services.submit_data_services import BuildReviewOutput
+from services.submit_data_presentation_service import BuildReviewOutput
 from tuple_conversions import (
     DataConverted,
     DataInputEnum,
