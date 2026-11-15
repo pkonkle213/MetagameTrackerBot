@@ -17,7 +17,7 @@ from data.command_invocations_data import (
 from discord_messages import MessageUser
 from services.interaction_context_service import GetObjectsFromInteraction
 from services.extension_loader import load_extensions
-from services.store_services import NewStoreRegistration
+from services.store_registration_service import NewStoreRegistration
 from services.stripe_webhook_service import start_webhook_server
 from services.sync_service import sync_commands
 from settings import BOTGUILDID, HTTP_SERVER_PORT, PHILID

@@ -9,7 +9,7 @@ from data.archetype_data import (
 )
 from input_modals.opponent_archetype_modal import OpponentArchetypeModal
 from services.mass_archetype_workflow import SelectEvent
-from services.submit_archetype_service import NotifyArchetypeSubmission
+from services.archetype_notification_service import NotifyArchetypeSubmission
 from tuple_conversions import Event, Format, Game, PlayerArchetype, Store, ViewButtonEnum
 from views.confirm_event import ConfirmEvent
 

@@ -1,8 +1,8 @@
-from services.submit_archetype_service import OneEventDetails
 from discord import Interaction, User, app_commands
 from discord.ext import commands
 from application.event_data_submission import persist_event_if_new
 from services.event_services import EventForData
+from services.one_event_details import OneEventDetails
 from checks import IsStore, isMTSubmitter, HasRequiredRoles
 from custom_errors import KnownError
 from data.event_data import CreateEvent, GetEvents

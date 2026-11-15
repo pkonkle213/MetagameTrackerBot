@@ -7,7 +7,7 @@ from data.event_data import GetPlayersInEvent
 from input_modals.event_selector import EventSelector
 from input_modals.mass_archetype_modal import MassArchetypeSubmit
 from output_builder import BuildTableOutput
-from services.submit_archetype_service import NotifyArchetypeSubmission
+from services.archetype_notification_service import NotifyArchetypeSubmission
 from tuple_conversions import (
     Event,
     Format,

@@ -74,7 +74,7 @@ class LeagueServiceBoundaryTests(unittest.IsolatedAsyncioTestCase):
             "GetFullLeagueLeaderboard",
             new=AsyncMock(return_value=players),
         ) as get_leaderboard:
-            result = await league_services.LeagueLeaderboard(league)
+            result = await league_reporting_service.LeagueLeaderboard(league)
 
         self.assertEqual(result, players[:1])
         get_leaderboard.assert_awaited_once_with(league)
@@ -94,7 +94,7 @@ class LeagueServiceBoundaryTests(unittest.IsolatedAsyncioTestCase):
                 new=AsyncMock(),
             ) as get_store_metagame,
         ):
-            result = await league_services.LeagueMetagame(league)
+            result = await league_reporting_service.LeagueMetagame(league)
 
         self.assertEqual(result, metagame)
         get_hub_metagame.assert_awaited_once_with(league)
@@ -222,9 +222,19 @@ class LeagueServiceBoundaryTests(unittest.IsolatedAsyncioTestCase):
             ),
             self.assertRaisesRegex(KnownError, "Unable to find player standing"),
         ):
-            await league_services.FindPlayerStanding(
+            await league_reporting_service.FindPlayerStanding(
                 SimpleNamespace(store_ids=[1]), 10, 20
             )
+
+    def test_legacy_league_service_exports_remain_compatible(self):
+        self.assertIs(
+            league_services.LeagueLeaderboard,
+            league_reporting_service.LeagueLeaderboard,
+        )
+        self.assertIs(
+            league_services.LeagueTimeLapse,
+            league_race_service.LeagueTimeLapse,
+        )
 
 
 if __name__ == "__main__":

@@ -3,19 +3,16 @@ from services.command_error_service import KnownError, Error
 
 from discord.ext import commands
 from discord import app_commands, Interaction
-from services.league_services import (
-    CreateLeague,
-    EditLeague,
-    ViewLeague,
-    SelectLeague,
+from services.league_services import CreateLeague, EditLeague, ViewLeague, SelectLeague
+from services.league_reporting_service import (
     LeagueMetagame,
     FindPlayerStanding,
-    LeagueTimeLapse,
     LeagueLeaderboard,
     FullLeagueLeaderboard,
     HubLeagueLeaderboard,
     HubFullLeagueLeaderboard,
 )
+from services.league_race_service import LeagueTimeLapse
 from output_builder import BuildTableOutput
 from checks import IsStore, HasRequiredRoles
 
