@@ -5,6 +5,7 @@ from data.claim_result_data import GetEventReportedPercentage, UpdateEvent
 from services.event_reporting_progress_presentation_service import (
     BuildEventReportingProgressMessages,
 )
+from services.one_event_details import OneEventDetails
 from tuple_conversions import Event
 
 logger = logging.getLogger(__name__)
@@ -37,7 +38,10 @@ async def CheckEventPercentage(
             if updated_event_id is None:
                 raise KnownError(f"Unable to update event {event.id}")
 
-        followup, final = await BuildEventReportingProgressMessages(
-            event, percent_reported, target_update
+        event_details = None
+        if target_update >= 4 and event.is_complete:
+            event_details = await OneEventDetails(event)
+        followup, final = BuildEventReportingProgressMessages(
+            event, percent_reported, target_update, event_details
         )
     return followup, final, updates_counted

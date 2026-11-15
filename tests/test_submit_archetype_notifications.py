@@ -135,7 +135,7 @@ class CheckEventPercentageTests(unittest.IsolatedAsyncioTestCase):
             ),
             patch.object(progress_service, "UpdateEvent", new=AsyncMock(return_value=1)),
             patch.object(
-                progress_presentation, "OneEventDetails", new=AsyncMock(return_value=table)
+                progress_service, "OneEventDetails", new=AsyncMock(return_value=table)
             ),
             patch.object(
                 progress_presentation,
