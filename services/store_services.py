@@ -4,7 +4,8 @@ from discord.ui import View
 from discord import Interaction
 from discord.ext import commands
 from custom_errors import KnownError
-from data.store_data import UpdateStore, UpdateHub, UpdateApprovedHubs
+from data.hubs_data import UpdateHub
+from data.store_data import UpdateStore, UpdateApprovedHubs
 from input_modals.store_profile_update import StoreProfileModal
 from input_modals.hub_profile_update import (
     HubProfileContinuationView,

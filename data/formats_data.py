@@ -1,7 +1,7 @@
 from psycopg.rows import class_row
 
 from infrastructure.database import database_connection
-from tuple_conversions import Format, Game
+from tuple_conversions import ChannelFormatMapping, Event, Format, Game
 
 
 async def AddFormatMap(discord_id: int, format_id: int, channel_id: int) -> bool:
@@ -49,3 +49,23 @@ async def GetFormatsByGameId(game: Game) -> list[Format]:
         await cur.execute(command, [game.id])
         rows = await cur.fetchall()
         return rows
+
+
+async def GetFormatMapByEvent(event: Event) -> ChannelFormatMapping | None:
+    async with (
+        database_connection() as conn,
+        conn.cursor(row_factory=class_row(ChannelFormatMapping)) as cur,
+    ):
+        command = """
+        SELECT
+            discord_id,
+            channel_id,
+            format_id
+        FROM
+            format_channel_maps
+        WHERE
+            discord_id = %s
+            AND format_id = %s
+        """
+        await cur.execute(command, [event.discord_id, event.format_id])
+        return await cur.fetchone()

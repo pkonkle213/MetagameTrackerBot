@@ -1,48 +1,13 @@
 import logging
 from infrastructure.database import database_connection
-from psycopg.rows import class_row, scalar_row
+from psycopg.rows import scalar_row
 from data.discord_data import AddDiscord
+from data.formats_data import GetFormatMapByEvent
+from data.hubs_data import UpdateHub
 from data.map_claim_feed_data import GetArchetypeFeed
-from tuple_conversions import Store, Event, ChannelFormatMapping, Hub, Game, Format
+from tuple_conversions import Store, Game, Format
 
 logger = logging.getLogger(__name__)
-
-
-async def UpdateHub(
-    discord_id: int,
-    hub_name: str,
-    hub_invite: str | None,
-    discord_name: str,
-    owner_id: int,
-    owner_name: str,
-) -> int | None:
-    async with (
-        database_connection() as conn,
-        conn.cursor(row_factory=scalar_row) as cur,
-    ):
-        hub_command = """
-        UPDATE hubs
-        SET hub_name = %s
-            , invite = %s
-        WHERE discord_id = %s
-        RETURNING discord_id
-        """
-        await cur.execute(hub_command, [hub_name, hub_invite, discord_id])
-        row = await cur.fetchone()
-        if row is None:
-            return None
-
-        discord_command = """
-        UPDATE discords
-        SET discord_name = %s
-            , owner_id = %s
-            , owner_name = %s
-        WHERE discord_id = %s
-        """
-        await cur.execute(
-            discord_command, [discord_name, owner_id, owner_name, discord_id]
-        )
-        return row
 
 
 async def UpdateApprovedHubs(
@@ -134,27 +99,6 @@ async def UpdateStore(
             [discord_name, owner_id, owner_name, store.discord_id],
         )
         return row
-
-
-async def GetFormatMapByEvent(event: Event) -> ChannelFormatMapping | None:
-    async with (
-        database_connection() as conn,
-        conn.cursor(row_factory=class_row(ChannelFormatMapping)) as cur,
-    ):
-        command = """
-        SELECT
-            discord_id,
-            channel_id,
-            format_id
-        FROM
-            format_channel_maps fcm
-        WHERE
-            fcm.discord_id = %s
-            AND fcm.format_id = %s
-        """
-
-        await cur.execute(command, [event.discord_id, event.format_id])
-        return await cur.fetchone()
 
 
 async def AddStore(discord_id: int) -> int | None:
