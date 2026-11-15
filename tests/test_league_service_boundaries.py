@@ -7,10 +7,30 @@ from custom_errors import KnownError
 from input_modals.league_selector import GetLeague as GetSelectedLeague
 from services import league_input_modal_services as input_services
 from services import league_race_service, league_reporting_service, league_services
+from services.league_presentation_service import BuildLeagueDetails
 from tuple_conversions import LeaderboardRace
 
 
 class LeagueServiceBoundaryTests(unittest.IsolatedAsyncioTestCase):
+    def test_league_details_preserve_the_existing_display_format(self):
+        league = SimpleNamespace(
+            name="Store League",
+            start_date=date(2026, 1, 3),
+            end_date=date(2026, 2, 7),
+            top_cut=8,
+            description="Weekly play",
+        )
+
+        self.assertEqual(
+            BuildLeagueDetails(league),
+            "Store League\n"
+            "  -------------------\n"
+            "  Start Date: 01/03/2026\n"
+            "  End Date: 02/07/2026\n"
+            "  Cuts to Top: 8\n"
+            "  Description: Weekly play",
+        )
+
     def test_leaderboard_race_frame_pivots_and_accumulates_points(self):
         rows = [
             LeaderboardRace(date(2026, 1, 1), "Player A", 2),

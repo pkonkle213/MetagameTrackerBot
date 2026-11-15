@@ -6,6 +6,7 @@ from unittest.mock import AsyncMock, Mock, patch
 from custom_errors import KnownError
 from input_modals.submit_event_modal import SubmitEventModal
 from services import event_services
+from services.event_presentation_service import BuildEventConfirmationMessage
 from tuple_conversions import DataInputEnum, GameEnum
 
 
@@ -25,9 +26,7 @@ class EventConfirmationMessageTests(unittest.TestCase):
                     event_date=date(2026, 1, 10),
                 )
 
-                message = event_services._build_event_confirmation_message(
-                    event, "Manual"
-                )
+                message = BuildEventConfirmationMessage(event, "Manual")
 
                 self.assertIn("Event Date: 01/10/2026", message)
                 self.assertIn(f"Event Type: {expected_name}", message)

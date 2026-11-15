@@ -15,6 +15,7 @@ from services.league_reporting_service import (
     LeagueLeaderboard,
     LeagueMetagame,
 )
+from services.league_presentation_service import BuildLeagueDetails
 
 
 async def SelectLeague(
@@ -66,12 +67,7 @@ async def ViewLeague(
 ) -> str:
     """View a league"""
     league = await SelectLeague(bot, interaction, objects)
-    return f"""{league.name}
-  -------------------
-  Start Date: {league.start_date.strftime("%m/%d/%Y")}
-  End Date: {league.end_date.strftime("%m/%d/%Y")}
-  Cuts to Top: {league.top_cut}
-  Description: {league.description}"""
+    return BuildLeagueDetails(league)
 
 
 async def EditLeague(

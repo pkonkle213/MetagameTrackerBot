@@ -8,6 +8,7 @@ from data.formats_data import GetFormatMapByEvent
 from discord_messages import MessageChannel
 from services.event_reporting_progress_service import CheckEventPercentage
 from services.message_hubs_services import MessageHubs
+from services.archetype_notification_presentation_service import BuildMessage
 from tuple_conversions import Event, PlayerArchetype, Store
 
 
@@ -60,21 +61,3 @@ async def MessageStoreFeed(bot: commands.Bot, message: str, event: Event) -> Non
         return
 
     await MessageChannel(bot, message, event.discord_id, channel_id)
-
-
-def BuildMessage(
-    interaction: Interaction, event: Event, archetypes: list[PlayerArchetype]
-) -> str:
-    message_parts = ["```"]
-    message_parts.append(
-        f"Submitter Username: {interaction.user.display_name} ({interaction.user.id})"
-    )
-    for archetype in archetypes:
-        message_parts.append(f"Archetype submitted: {archetype.archetype_played}")
-        message_parts.append(f"For player name: {archetype.player_name}")
-    message_parts.append(f"For event name: {event.event_name}")
-    message_parts.append(
-        f"From Discord: {interaction.guild.name} ({interaction.guild.id})"
-    )
-    message_parts.append("```")
-    return "\n".join(message_parts)

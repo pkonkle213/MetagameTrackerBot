@@ -4,22 +4,7 @@ from input_modals.submit_event_modal import SubmitEventModal
 from tuple_conversions import Format, Game, Store, Event, ViewButtonEnum
 from views.confirm_event import ConfirmEvent
 from data.data_input_menus import GetEventTypes, GetPreviousEvents
-
-
-def _build_event_confirmation_message(event: Event, input_name: str) -> str:
-    if event.event_type_id == 1:
-        event_type_name = "Weekly"
-    elif event.event_type_id == 2:
-        event_type_name = "Tournament"
-    else:
-        event_type_name = "League"
-
-    return f"""```
-Event Name: {event.event_name}
-Event Date: {event.event_date.strftime("%m/%d/%Y")}
-Event Type: {event_type_name}
-Data Submission Type: {input_name}```
-Is this correct?"""
+from services.event_presentation_service import BuildEventConfirmationMessage
 
 
 # Name update: SelectOrCreateEvent
@@ -35,7 +20,7 @@ async def EventForData(
     await interaction.response.send_modal(modal)
     if await modal.wait():
         raise KnownError("Event selection timed out. Please try again.")
-    
+
     selected_event = modal.submitted_event
     data_submission_type = modal.data_submission_type
     if selected_event is None or data_submission_type is None:
@@ -46,7 +31,7 @@ async def EventForData(
 
     view = ConfirmEvent()
     await interaction.followup.send(
-        _build_event_confirmation_message(selected_event, input_name),
+        BuildEventConfirmationMessage(selected_event, input_name),
         view=view,
         ephemeral=True,
     )
