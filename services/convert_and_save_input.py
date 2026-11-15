@@ -1,66 +1,30 @@
-from api_calls.melee_tournaments import GetMeleeTournamentData
-from incoming_message_conversions.melee import MeleeJsonPairings
 from discord import Attachment
-from tuple_conversions import Event, DataConverted, Store
-from data_translation import ConvertCSVToData, ConvertMessageToData
-from datetime import datetime
-from custom_errors import KnownError
+from tuple_conversions import DataConverted, Event, Store
 from services.submission_source_archive_service import (
     ArchiveCSVSourceFile,
     ArchiveManualSourceFile,
     ArchiveMeleeSourceFile,
 )
 from services.submission_source_path_service import BuildFilePath
-import pandas as pd
-import pytz
-import io
+from services.submission_data_conversion_service import (
+    BuildManualSubmissionText,
+    ConvertCSVSubmission,
+    ConvertManualSubmission,
+    ConvertMeleeTournamentSubmission,
+)
+from api_calls.melee_tournaments import GetMeleeTournamentData
 
 
 async def ConvertAndUploadMeleeTournament(
-    event, melee_tournament_id: str, store: Store, file_path: str
+    event: Event, melee_tournament_id: str, store: Store, file_path: str
 ) -> DataConverted:
     """Fetch and convert Melee pairings and, when available, event details."""
     tournament_data = await GetMeleeTournamentData(melee_tournament_id, store)
-    json_data = tournament_data.pairings
-
-    conversion = MeleeJsonPairings(json_data)
-    data = conversion.pairings
-    errors = conversion.errors
-    archetypes = conversion.archetypes
-    event_name = None
-    event_date = None
-    custom_event_id = event.custom_event_id
-    if tournament_data.event_details is not None:
-        details = tournament_data.event_details
-        event_name = str(details["Name"])
-        custom_event_id = int(details["ID"])
-        date_string = str(details["LastPairDateTime"])
-        event_datetime = datetime.fromisoformat(date_string.replace("Z", "+00:00"))
-        if event_datetime.tzinfo is None:
-            event_datetime = pytz.utc.localize(event_datetime)
-        event_date = event_datetime.astimezone(
-            pytz.timezone("America/New_York")
-        ).date()
-    elif tournament_data.event_details_error:
-        errors.append(
-            "Melee event details could not be retrieved. Existing event details "
-            "will be kept; refreshed pairings will replace the current pairings "
-            "after confirmation."
-        )
-
-    staged_source_files = ArchiveMeleeSourceFile(json_data, file_path)
-
-    return DataConverted(
-        data,
-        None,
-        errors,
-        archetypes,
-        custom_event_id,
-        staged_source_files,
-        event_name,
-        event_date,
-        tournament_data.event_details_error is not None,
+    converted = ConvertMeleeTournamentSubmission(event, tournament_data)
+    staged_source_files = ArchiveMeleeSourceFile(
+        tournament_data.pairings, file_path
     )
+    return converted._replace(staged_source_files=staged_source_files)
 
 
 async def ConvertAndUploadCSV(
@@ -68,59 +32,18 @@ async def ConvertAndUploadCSV(
 ) -> DataConverted:
     """Takes in a CSV file and converts it to a list of Pairing or Standing objects"""
     csv_data = await csv_file.read()
-
-    df = pd.read_csv(
-        io.StringIO(csv_data.decode("utf-8")), na_values=["FALSE", "False"]
-    )
-    if df is None or df.empty:
-        raise KnownError("The file is empty or unreadable. Please try again.")
-
-    filename_split = csv_file.filename.split("-")
-    if filename_split[0].upper() == "STANDINGS":
-        round_number = 0
-    else:
-        round_number = int(filename_split[4])
-
-    submitted_data = ConvertCSVToData(df, round_number)
-
-    custom_event_id = int(filename_split[2])
-
+    converted = ConvertCSVSubmission(csv_data, csv_file.filename)
     staged_source_files = ArchiveCSVSourceFile(csv_data, file_path)
-
-    return DataConverted(
-        submitted_data.pairings_data,
-        submitted_data.standings_data,
-        submitted_data.errors,
-        None,
-        custom_event_id,
-        staged_source_files,
-    )
+    return converted._replace(staged_source_files=staged_source_files)
 
 
 def ConvertAndUploadMessage(
-  event: Event,
-  save_path: str,
-  data: str
+    event: Event,
+    save_path: str,
+    data: str,
 ) -> DataConverted:
-    match event.event_type_id:
-        case 1:
-            event_type = "Weekly"
-        case 2:
-            event_type = "Tournament"
-        case _:
-            event_type = "League"
-
-    submission = "\n".join(
-        [
-            f"Date: {event.event_date.strftime('%m/%d/%Y') if event.event_date else ''}",
-            f"Name: {event.event_name}",
-            f"Type: {event_type}",
-            f"Message:\n{data}",
-        ]
-    )
-
-    converted_data = ConvertMessageToData(data)
-
+    submission = BuildManualSubmissionText(event, data)
+    converted_data = ConvertManualSubmission(data)
     staged_source_files = ArchiveManualSourceFile(submission, save_path)
 
     return converted_data._replace(staged_source_files=staged_source_files)

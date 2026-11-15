@@ -7,6 +7,7 @@ from commands.submit_commands import SubmitDataAndArchetypes as SubmitDataChecke
 from custom_errors import KnownError
 from incoming_message_conversions.melee import MeleePairingsResult
 from services import convert_and_save_input as convert_input
+from services import submission_data_conversion_service as data_conversion
 from services import submission_source_archive_service as source_archive
 from services import submit_data_review_service as review_service
 from services import submit_data_workflow as workflow
@@ -621,9 +622,11 @@ class UploadedSourceTrackingTests(unittest.IsolatedAsyncioTestCase):
 
         with (
             patch.object(
-                convert_input.pd, "read_csv", return_value=SimpleNamespace(empty=False)
+                data_conversion.pd,
+                "read_csv",
+                return_value=SimpleNamespace(empty=False),
             ),
-            patch.object(convert_input, "ConvertCSVToData", return_value=converted_csv),
+            patch.object(data_conversion, "ConvertCSVToData", return_value=converted_csv),
             patch.object(source_archive, "upload_bytes") as upload,
         ):
             result = await convert_input.ConvertAndUploadCSV(
@@ -643,9 +646,11 @@ class UploadedSourceTrackingTests(unittest.IsolatedAsyncioTestCase):
 
         with (
             patch.object(
-                convert_input.pd, "read_csv", return_value=SimpleNamespace(empty=False)
+                data_conversion.pd,
+                "read_csv",
+                return_value=SimpleNamespace(empty=False),
             ),
-            patch.object(convert_input, "ConvertCSVToData", return_value=converted_csv),
+            patch.object(data_conversion, "ConvertCSVToData", return_value=converted_csv),
             patch.object(
                 source_archive,
                 "upload_bytes",
@@ -677,7 +682,7 @@ class UploadedSourceTrackingTests(unittest.IsolatedAsyncioTestCase):
                 ),
             ),
             patch.object(
-                convert_input, "MeleeJsonPairings",
+                data_conversion, "MeleeJsonPairings",
                 return_value=MeleePairingsResult(PAIRINGS, [], {}),
             ),
             patch.object(source_archive, "upload_json") as upload,
@@ -703,7 +708,7 @@ class UploadedSourceTrackingTests(unittest.IsolatedAsyncioTestCase):
                 ),
             ),
             patch.object(
-                convert_input, "MeleeJsonPairings",
+                data_conversion, "MeleeJsonPairings",
                 return_value=MeleePairingsResult(PAIRINGS, [], {}),
             ),
             patch.object(source_archive, "upload_json"),
@@ -726,7 +731,7 @@ class UploadedSourceTrackingTests(unittest.IsolatedAsyncioTestCase):
         converted = DataConverted(PAIRINGS, None, None, None, None)
 
         with (
-            patch.object(convert_input, "ConvertMessageToData", return_value=converted),
+            patch.object(data_conversion, "ConvertMessageToData", return_value=converted),
             patch.object(source_archive, "upload_string") as upload,
         ):
             result = convert_input.ConvertAndUploadMessage(
