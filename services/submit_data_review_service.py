@@ -4,8 +4,8 @@ from custom_errors import KnownError
 from input_modals.submit_csv_modal import SubmitCSVDataModal
 from input_modals.submit_data_modal import SubmitManualDataModal
 from input_modals.submit_melee_modal import SubmitMeleeDataModal
-from services.convert_and_save_input import BuildFilePath
 from services.submit_data_services import BuildReviewOutput
+from services.submission_source_path_service import BuildFilePath
 from tuple_conversions import (
     DataConverted,
     DataInputEnum,

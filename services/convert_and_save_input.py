@@ -3,42 +3,17 @@ import logging
 from api_calls.melee_tournaments import GetMeleeTournamentData
 from incoming_message_conversions.melee import MeleeJsonPairings
 from discord import Attachment
-from services.date_functions import GetToday
-from tuple_conversions import Store, Format, Game, Event, DataConverted
+from tuple_conversions import Event, DataConverted, Store
 from data_translation import ConvertCSVToData, ConvertMessageToData
 from datetime import datetime
 from custom_errors import KnownError
 from services.object_storage_service import upload_bytes, upload_json, upload_string
+from services.submission_source_path_service import BuildFilePath
 import pandas as pd
 import pytz
 import io
 
 logger = logging.getLogger(__name__)
-
-
-def BuildFilePath(
-    store: Store, game: Game, format: Format, prev_filename: str = ""
-) -> str:
-    """Builds the file path for the file to be saved in App Storage"""
-    timezone = pytz.timezone("US/Eastern")
-    timestamp = datetime.now(timezone).strftime("%Y%m%d_%H%M%S")
-    file_name = f"{timestamp}_{prev_filename}"
-
-    store_name = store.store_name if store.store_name else store.discord_name
-    store_folder = f"{store.discord_id} - {store_name}"
-
-    game_name = game.game_name
-    format_name = format.format_name
-    today = GetToday()
-    year = str(today.year)
-    month = f"{today.month:02d}"
-    day = f"{today.day:02d}"
-
-    save_path = "/".join(
-        [store_folder, game_name, format_name, year, month, day, file_name]
-    )
-
-    return save_path
 
 
 async def ConvertAndUploadMeleeTournament(
