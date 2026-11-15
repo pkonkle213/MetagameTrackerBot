@@ -6,10 +6,10 @@ from custom_errors import KnownError
 from services.store_registration_service import (
     AddDiscordToDatabase,
     AddStoreToDatabase,
-    AssignStoreOwnerRoleInBotGuild,
     MapCategoriesAndChannels,
     NewStoreRegistration,
 )
+from services.store_role_service import AssignStoreOwnerRoleInBotGuild
 
 
 class StoreServiceBoundaryTests(unittest.IsolatedAsyncioTestCase):
