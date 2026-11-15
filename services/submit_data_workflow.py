@@ -1,4 +1,3 @@
-import logging
 from typing import Any
 
 from discord import Interaction
@@ -13,7 +12,7 @@ from services.add_results_services import (
 )
 from application.event_data_submission import save_submission_results
 from services.event_submission_notifications import NotifyNewEventSubmission
-from services.object_storage_service import delete_file
+from services.staged_source_cleanup_service import DiscardStagedSourceFiles
 from services.submit_data_review_service import (
     BuildDataModal,
     BuildDataReview,
@@ -29,9 +28,6 @@ from tuple_conversions import (
 )
 from views.confirm_data import ConfirmData
 
-logger = logging.getLogger(__name__)
-
-
 async def SaveDataSubmission(
     event: Event,
     data: DataConverted,
@@ -46,24 +42,6 @@ async def SaveDataSubmission(
         add_pairing_results=AddPairingResults,
         replace_pairing_results=ReplacePairingResults,
     )
-
-
-def DiscardStagedSourceFiles(data: DataConverted) -> None:
-    """Delete uploaded source files for a review that will not be committed."""
-    failures = []
-    for file_path in data.staged_source_files:
-        try:
-            if not delete_file(file_path):
-                raise RuntimeError("Object storage did not confirm file deletion")
-        except Exception as error:
-            logger.exception("Failed to delete staged source file %s", file_path)
-            failures.append(error)
-
-    if failures:
-        raise KnownError(
-            "Uploaded source files could not be cleaned up. "
-            "No event results were saved."
-        ) from failures[0]
 
 
 async def _request_data_confirmation(

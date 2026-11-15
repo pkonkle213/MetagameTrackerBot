@@ -5,6 +5,7 @@ from unittest.mock import AsyncMock, Mock, patch
 
 from custom_errors import KnownError
 from input_modals import submit_csv_modal, submit_data_modal, submit_melee_modal
+from services import staged_source_cleanup_service as source_cleanup
 from services import submit_data_workflow as workflow
 from tuple_conversions import DataConverted, Event, Store
 
@@ -213,7 +214,7 @@ class SubmissionModalErrorTests(unittest.IsolatedAsyncioTestCase):
             patch.object(
                 workflow, "SaveDataSubmission", new_callable=AsyncMock
             ) as save,
-            patch.object(workflow, "delete_file", return_value=True) as delete_file,
+            patch.object(source_cleanup, "delete_file", return_value=True) as delete_file,
         ):
             await workflow.SubmitEventDataWorkflow(
                 Mock(),

@@ -10,6 +10,7 @@ from services import convert_and_save_input as convert_input
 from services import submit_data_review_service as review_service
 from services import submit_data_workflow as workflow
 from services import event_submission_notifications as notifications
+from services import staged_source_cleanup_service as source_cleanup
 from services.submit_data_services import BuildReviewOutput
 from tuple_conversions import (
     DataConverted,
@@ -270,7 +271,7 @@ class WorkflowTests(unittest.IsolatedAsyncioTestCase):
             patch.object(
                 workflow, "SaveDataSubmission", new_callable=AsyncMock
             ) as save,
-            patch.object(workflow, "delete_file", return_value=True) as delete_file,
+            patch.object(source_cleanup, "delete_file", return_value=True) as delete_file,
             patch.object(
                 workflow, "NotifyNewEventSubmission", new_callable=AsyncMock
             ) as notify,
@@ -319,7 +320,7 @@ class WorkflowTests(unittest.IsolatedAsyncioTestCase):
             patch.object(
                 workflow, "SaveDataSubmission", new_callable=AsyncMock
             ) as save,
-            patch.object(workflow, "delete_file") as delete_file,
+            patch.object(source_cleanup, "delete_file") as delete_file,
             patch.object(workflow, "CompleteEvent", new_callable=AsyncMock) as complete,
             patch.object(
                 workflow, "NotifyNewEventSubmission", new_callable=AsyncMock
@@ -358,7 +359,7 @@ class WorkflowTests(unittest.IsolatedAsyncioTestCase):
             patch.object(
                 workflow, "SaveDataSubmission", new_callable=AsyncMock
             ) as save,
-            patch.object(workflow, "delete_file") as delete_file,
+            patch.object(source_cleanup, "delete_file") as delete_file,
             patch.object(workflow, "CompleteEvent", new_callable=AsyncMock) as complete,
             patch.object(
                 workflow, "NotifyNewEventSubmission", new_callable=AsyncMock
@@ -447,7 +448,7 @@ class WorkflowTests(unittest.IsolatedAsyncioTestCase):
             patch.object(
                 workflow, "SaveDataSubmission", new_callable=AsyncMock
             ) as save,
-            patch.object(workflow, "delete_file", return_value=True) as delete_file,
+            patch.object(source_cleanup, "delete_file", return_value=True) as delete_file,
         ):
             await workflow.SubmitEventDataWorkflow(
                 Mock(), Mock(), STORE, GAME, FORMAT, make_event(),
@@ -481,7 +482,7 @@ class WorkflowTests(unittest.IsolatedAsyncioTestCase):
                 workflow, "SaveDataSubmission", new_callable=AsyncMock
             ) as save,
             patch.object(
-                workflow, "delete_file", side_effect=OSError("storage unavailable")
+                source_cleanup, "delete_file", side_effect=OSError("storage unavailable")
             ) as delete_file,
         ):
             with self.assertRaisesRegex(KnownError, "No event results were saved"):
