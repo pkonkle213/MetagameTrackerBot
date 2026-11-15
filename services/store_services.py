@@ -4,12 +4,14 @@ from discord.ui import View
 from discord import Interaction
 from discord.ext import commands
 from custom_errors import KnownError
-from data.hubs_data import UpdateHub
-from data.store_data import UpdateStore, UpdateApprovedHubs
 from input_modals.store_profile_update import StoreProfileModal
 from input_modals.hub_profile_update import (
     HubProfileContinuationView,
     HubProfileModal,
+)
+from services.store_profile_persistence_service import (
+    SaveHubProfile,
+    SaveStoreProfile,
 )
 from tuple_conversions import Format, Game, Hub, Store
 
@@ -68,25 +70,19 @@ async def _update_store_profile(
     submitted_interaction = modal.new_interaction
     guild = submitted_interaction.guild
     owner = guild.owner
-    if (
-        await UpdateStore(
-            store,
-            modal.submitted_store_name,
-            modal.submitted_store_address,
-            modal.submitted_melee_id,
-            modal.submitted_melee_secret,
-            guild.name,
-            guild.owner_id,
-            owner.name,
-        )
-        is None
-    ):
-        raise KnownError(f"Unable to update store: {store.discord_id}")
-
-    if not await UpdateApprovedHubs(
-        store, game, format, modal.submitted_hubs
-    ):
-        raise KnownError("Unable to update approved hubs")
+    await SaveStoreProfile(
+        store,
+        modal.submitted_store_name,
+        modal.submitted_store_address,
+        modal.submitted_melee_id,
+        modal.submitted_melee_secret,
+        guild.name,
+        guild.owner_id,
+        owner.name,
+        game,
+        format,
+        modal.submitted_hubs,
+    )
 
     return submitted_interaction
 
@@ -119,18 +115,14 @@ async def _SaveHubProfile(
 ) -> None:
     guild = interaction.guild
     owner = guild.owner
-    if (
-        await UpdateHub(
-            hub.discord_id,
-            hub_name,
-            hub_invite,
-            guild.name,
-            guild.owner_id,
-            owner.name,
-        )
-        is None
-    ):
-        raise KnownError(f"Unable to update hub: {hub.discord_id}")
+    await SaveHubProfile(
+        hub,
+        hub_name,
+        hub_invite,
+        guild.name,
+        guild.owner_id,
+        owner.name,
+    )
 
 
 __all__ = [

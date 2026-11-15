@@ -4,6 +4,7 @@ from unittest.mock import AsyncMock, Mock, patch
 
 import input_modals.hub_profile_update as hub_profile_update
 import services.store_services as store_services
+import services.store_profile_persistence_service as profile_persistence
 
 
 def make_interaction(db_objects):
@@ -46,10 +47,10 @@ class ProfileUpdateServiceTests(unittest.IsolatedAsyncioTestCase):
                 store_services, "StoreProfileModal", store_modal_factory
             ),
             patch.object(
-                store_services, "UpdateStore", new=AsyncMock(return_value=10)
+                profile_persistence, "UpdateStore", new=AsyncMock(return_value=10)
             ) as update_store,
             patch.object(
-                store_services,
+                profile_persistence,
                 "UpdateApprovedHubs",
                 new=AsyncMock(return_value=True),
             ) as update_hubs,
@@ -94,10 +95,10 @@ class ProfileUpdateServiceTests(unittest.IsolatedAsyncioTestCase):
         with (
             patch.object(store_services, "StoreProfileModal", store_modal_factory),
             patch.object(
-                store_services, "UpdateStore", new=AsyncMock(return_value=10)
+                profile_persistence, "UpdateStore", new=AsyncMock(return_value=10)
             ) as update_store,
             patch.object(
-                store_services,
+                profile_persistence,
                 "UpdateApprovedHubs",
                 new=AsyncMock(return_value=True),
             ),
@@ -132,7 +133,7 @@ class ProfileUpdateServiceTests(unittest.IsolatedAsyncioTestCase):
                 store_services, "HubProfileModal", return_value=modal
             ),
             patch.object(
-                store_services, "UpdateHub", new=AsyncMock(return_value=20)
+                profile_persistence, "UpdateHub", new=AsyncMock(return_value=20)
             ) as update_hub,
         ):
             result = await store_services.UpdateDetails(Mock(), interaction)
