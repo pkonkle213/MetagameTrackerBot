@@ -7,6 +7,10 @@ from unittest.mock import AsyncMock, patch
 
 from services import download_data_services
 from services.download_file_service import ConvertRowsToFile, DownloadReport
+from services.download_presentation_service import (
+    BuildPlayerDownloadOutput,
+    BuildStoreDownloadOutput,
+)
 
 
 class DownloadDataServiceTests(unittest.TestCase):
@@ -35,6 +39,41 @@ class DownloadDataServiceTests(unittest.TestCase):
             ],
         )
         self.assertEqual(file.filename, "player-data.csv")
+
+    def test_store_download_presentation_includes_available_reports(self):
+        store = SimpleNamespace(store_name="Example Store", discord_name="Example")
+
+        message, files = BuildStoreDownloadOutput(
+            store,
+            date(2026, 1, 1),
+            date(2026, 1, 7),
+            [("Player", "Deck", 3, 1, 0)],
+            [(1, "Player", "Deck", "Opponent", "Other deck", "W")],
+        )
+
+        self.assertIn("Participant data is attached.", message)
+        self.assertIn("Round by round data is attached.", message)
+        self.assertEqual(
+            [file.filename for file in files],
+            ["MyStoreParticipantData.csv", "MyStoreRoundByRoundData.csv"],
+        )
+
+    def test_player_download_presentation_uses_player_report_schemas(self):
+        store = SimpleNamespace(store_name="Example Store", discord_name="Example")
+
+        message, files = BuildPlayerDownloadOutput(
+            store,
+            date(2026, 1, 1),
+            date(2026, 1, 7),
+            [("Deck", 3, 1, 0)],
+            [(1, "Deck", "Other deck", "W")],
+        )
+
+        self.assertIn("Example Store between 01/01 and 01/07", message)
+        self.assertEqual(
+            [file.filename for file in files],
+            ["MyEventResultsData.csv", "MyRoundByRoundData.csv"],
+        )
 
 
 class DownloadDataServiceAsyncTests(unittest.IsolatedAsyncioTestCase):
