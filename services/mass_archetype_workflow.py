@@ -4,10 +4,10 @@ from discord.ext import commands
 from custom_errors import KnownError
 from data.archetype_data import BulkAddArchetypes
 from data.event_data import GetPlayersInEvent
-from input_modals.event_selector import EventSelector
 from input_modals.mass_archetype_modal import MassArchetypeSubmit
 from output_builder import BuildTableOutput
 from services.archetype_notification_service import NotifyArchetypeSubmission
+from services.event_selection_service import SelectEvent
 from tuple_conversions import (
     Event,
     Format,
@@ -54,39 +54,6 @@ async def SubmitMassArchetypes(
     await interaction.followup.send(
         "Mass archetype batch processing is complete.", ephemeral=True
     )
-
-
-async def SelectEvent(
-    interaction: Interaction, store: Store, game: Game, format: Format
-) -> tuple[Event | None, Interaction | None]:
-    selector = await EventSelector.create(store, game, format)
-    await interaction.response.send_modal(selector)
-    await selector.wait()
-
-    if not selector.is_submitted:
-        raise KnownError("Event selection was not submitted.")
-
-    event = selector.event
-    if event is None:
-        raise KnownError("No event found.")
-
-    confirmation = ConfirmEvent()
-    await interaction.followup.send(
-        f"You selected {event.event_date.strftime('%m/%d')} - "
-        f"{event.event_name}. Is this correct?",
-        view=confirmation,
-        ephemeral=True,
-    )
-    await confirmation.wait()
-
-    if confirmation.action == ViewButtonEnum.Cancel.value:
-        return None, None
-    if confirmation.action != ViewButtonEnum.Continue.value:
-        raise KnownError("Event selection confirmation timed out.")
-    if confirmation.interaction is None:
-        raise KnownError("Event selection confirmation was not received.")
-
-    return event, confirmation.interaction
 
 
 async def ConfirmArchetypeBatch(
