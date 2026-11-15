@@ -16,7 +16,10 @@ class DatabaseExportArchiveTests(unittest.TestCase):
     def test_splits_large_tables_into_readable_bounded_archives(self):
         with tempfile.TemporaryDirectory() as directory:
             builder = _ArchiveBuilder(directory)
-            with patch("data.database_commands_data.MAX_ARCHIVE_UNCOMPRESSED_BYTES", 48):
+            with patch(
+                "infrastructure.database_export_archive.MAX_ARCHIVE_UNCOMPRESSED_BYTES",
+                48,
+            ):
                 builder.start_table(1, "orders", ["id", "description"])
                 builder.write_row((1, "a" * 20))
                 builder.write_row((2, "b" * 20))
@@ -59,7 +62,10 @@ class DatabaseExportArchiveTests(unittest.TestCase):
     def test_oversized_row_fails_instead_of_creating_an_oversized_part(self):
         with tempfile.TemporaryDirectory() as directory:
             builder = _ArchiveBuilder(directory)
-            with patch("data.database_commands_data.MAX_ARCHIVE_UNCOMPRESSED_BYTES", 24):
+            with patch(
+                "infrastructure.database_export_archive.MAX_ARCHIVE_UNCOMPRESSED_BYTES",
+                24,
+            ):
                 builder.start_table(1, "orders", ["id", "description"])
                 with self.assertRaisesRegex(RuntimeError, "exceeds the export part size"):
                     builder.write_row((1, "x" * 30))
