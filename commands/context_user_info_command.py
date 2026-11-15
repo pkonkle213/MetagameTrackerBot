@@ -31,7 +31,7 @@ class UserInfoCommand(commands.Cog):
                 attendance_rate,
                 last_played,
                 top_decks,
-            ) = await GetUserData(objects, member)
+            ) = await GetUserData(objects, member.id)
 
             output = f"Player Name: {player_name}\n"
             output += "For the past year...\n"
