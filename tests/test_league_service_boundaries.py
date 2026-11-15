@@ -6,7 +6,12 @@ from unittest.mock import AsyncMock, patch
 from custom_errors import KnownError
 from input_modals.league_selector import GetLeague as GetSelectedLeague
 from services import league_input_modal_services as input_services
-from services import league_race_service, league_reporting_service, league_services
+from services import (
+    league_race_service,
+    league_reporting_service,
+    league_selection_data_service,
+    league_services,
+)
 from services.league_presentation_service import BuildLeagueDetails
 from tuple_conversions import LeaderboardRace
 
@@ -197,7 +202,11 @@ class LeagueServiceBoundaryTests(unittest.IsolatedAsyncioTestCase):
             format=SimpleNamespace(id=3),
         )
         with (
-            patch.object(league_services, "GetLeagues", new=AsyncMock(return_value=[])),
+            patch.object(
+                league_selection_data_service,
+                "GetLeagues",
+                new=AsyncMock(return_value=[]),
+            ),
             self.assertRaisesRegex(KnownError, "No leagues found"),
         ):
             await league_services.SelectLeague(None, None, objects)
@@ -220,7 +229,9 @@ class LeagueServiceBoundaryTests(unittest.IsolatedAsyncioTestCase):
 
         with (
             patch.object(
-                league_services, "GetLeagues", new=AsyncMock(return_value=[object()])
+                league_selection_data_service,
+                "GetLeagues",
+                new=AsyncMock(return_value=[object()]),
             ),
             patch.object(league_services, "LeagueSelector", return_value=modal),
             self.assertRaisesRegex(KnownError, "League selection was not completed"),

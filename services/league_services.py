@@ -1,6 +1,5 @@
 from input_modals.league_selector import LeagueSelector
 from tuple_conversions import League, InteractionObjects
-from data.league_data import GetLeagues
 from custom_errors import KnownError
 from discord.ext import commands
 from discord import Interaction
@@ -16,6 +15,7 @@ from services.league_reporting_service import (
     LeagueMetagame,
 )
 from services.league_presentation_service import BuildLeagueDetails
+from services.league_selection_data_service import GetLeaguesForContext
 
 
 async def SelectLeague(
@@ -24,25 +24,8 @@ async def SelectLeague(
     objects: InteractionObjects | None,
     isEdit: bool = False,
 ) -> League:
-    """Selects a league from the database"""
-    if (
-        not objects
-        or (not objects.hub and not objects.store)
-        or not objects.game
-        or not objects.format
-    ):
-        raise KnownError(
-            "No store, game, or format found. Leagues must be created in a format mapped channel"
-        )
-
-    if objects.hub:
-        discord_id = objects.hub.discord_id
-
-    if objects.store:
-        discord_id = objects.store.discord_id
-    leagues = await GetLeagues(discord_id, objects.game.id, objects.format.id)
-    if not leagues:
-        raise KnownError("No leagues found")
+    """Select a league through Discord after loading the context's choices."""
+    leagues = await GetLeaguesForContext(objects)
     modal = LeagueSelector(
         bot,
         objects.store,
