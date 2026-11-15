@@ -4,9 +4,12 @@ import discord
 
 from services.stripe_checkout_access_service import UpdatePaidAccess
 from services.stripe_checkout_notifications import (
-    _build_payment_confirmation_message,
     _send_payment_confirmation_to_channel,
     _send_subscriber_thank_you,
+)
+from services.stripe_checkout_presentation_service import (
+    BuildPaymentConfirmationMessage,
+    BuildSubscriberThankYouMessage,
 )
 
 
@@ -26,14 +29,17 @@ async def ApplyRecordedCheckoutEffects(
         await _send_subscriber_thank_you(
             bot,
             discord_user_id,
-            metadata.get("discord_user_name", "Unknown"),
-            tier,
-            metadata.get("discord_guild_id"),
+            BuildSubscriberThankYouMessage(
+                discord_user_id,
+                metadata.get("discord_user_name", "Unknown"),
+                tier,
+                metadata.get("discord_guild_id"),
+            ),
         )
 
     await _send_payment_confirmation_to_channel(
         bot,
-        _build_payment_confirmation_message(
+        BuildPaymentConfirmationMessage(
             session, metadata, amount, subscription_id
         ),
     )
