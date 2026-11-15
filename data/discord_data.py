@@ -3,6 +3,25 @@ from psycopg.rows import scalar_row
 from infrastructure.database import database_connection
 
 
+async def UpdateDiscordProfile(
+    cursor,
+    discord_id: int,
+    discord_name: str,
+    owner_id: int,
+    owner_name: str,
+) -> None:
+    command = """
+    UPDATE discords
+    SET discord_name = %s
+        , owner_id = %s
+        , owner_name = %s
+    WHERE discord_id = %s
+    """
+    await cursor.execute(
+        command, [discord_name, owner_id, owner_name, discord_id]
+    )
+
+
 async def AddDiscord(
     discord_id: int, discord_name: str, owner_id: int, owner_name: str
 ) -> int | None:

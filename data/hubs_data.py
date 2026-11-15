@@ -2,6 +2,7 @@ from typing import NamedTuple
 
 from psycopg.rows import class_row, scalar_row
 
+from data.discord_data import UpdateDiscordProfile
 from infrastructure.database import database_connection
 from tuple_conversions import Hub, Region
 
@@ -68,15 +69,8 @@ async def UpdateHub(
         if row is None:
             return None
 
-        discord_command = """
-        UPDATE discords
-        SET discord_name = %s
-            , owner_id = %s
-            , owner_name = %s
-        WHERE discord_id = %s
-        """
-        await cur.execute(
-            discord_command, [discord_name, owner_id, owner_name, discord_id]
+        await UpdateDiscordProfile(
+            cur, discord_id, discord_name, owner_id, owner_name
         )
         return row
 

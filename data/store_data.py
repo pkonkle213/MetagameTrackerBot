@@ -1,7 +1,7 @@
 import logging
 from infrastructure.database import database_connection
 from psycopg.rows import scalar_row
-from data.discord_data import AddDiscord
+from data.discord_data import AddDiscord, UpdateDiscordProfile
 from data.formats_data import GetFormatMapByEvent
 from data.hubs_data import UpdateHub
 from data.map_claim_feed_data import GetArchetypeFeed
@@ -87,16 +87,8 @@ async def UpdateStore(
         if row is None:
             return None
 
-        discord_command = """
-        UPDATE discords
-        SET discord_name = %s
-            , owner_id = %s
-            , owner_name = %s
-        WHERE discord_id = %s
-        """
-        await cur.execute(
-            discord_command,
-            [discord_name, owner_id, owner_name, store.discord_id],
+        await UpdateDiscordProfile(
+            cur, store.discord_id, discord_name, owner_id, owner_name
         )
         return row
 
