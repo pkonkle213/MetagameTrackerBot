@@ -10,6 +10,7 @@ from commands.attendance_command import EventAttendance
 from discord import app_commands
 from custom_errors import KnownError
 from services import store_attendance_graph_services as graph_services
+from services import store_attendance_graph_renderer as graph_renderer
 from services import date_functions
 from services.date_functions import BuildDateRange
 
@@ -48,8 +49,8 @@ class AttendanceGraphImageTests(unittest.TestCase):
         ]
 
     def test_grouping_uses_format_or_game_based_on_channel_mapping(self):
-        by_format = graph_services._Series(self.rows, True)
-        by_game = graph_services._Series(self.rows, False)
+        by_format = graph_renderer._Series(self.rows, True)
+        by_game = graph_renderer._Series(self.rows, False)
 
         self.assertEqual(set(by_format), {"Standard", "Modern"})
         self.assertEqual(set(by_game), {"Magic"})
@@ -61,7 +62,7 @@ class AttendanceGraphImageTests(unittest.TestCase):
 
         image = Image.open(BytesIO(image_bytes))
         self.assertEqual(image.format, "PNG")
-        self.assertEqual(image.size, (graph_services.WIDTH, graph_services.HEIGHT))
+        self.assertEqual(image.size, (graph_renderer.WIDTH, graph_renderer.HEIGHT))
 
     def test_graph_fetches_store_events_with_date_and_channel_scope(self):
         objects = SimpleNamespace(
