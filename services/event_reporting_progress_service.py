@@ -2,8 +2,9 @@ import logging
 
 from custom_errors import KnownError
 from data.claim_result_data import GetEventReportedPercentage, UpdateEvent
-from output_builder import BuildTableOutput
-from services.one_event_details import OneEventDetails
+from services.event_reporting_progress_presentation_service import (
+    BuildEventReportingProgressMessages,
+)
 from tuple_conversions import Event
 
 logger = logging.getLogger(__name__)
@@ -36,17 +37,7 @@ async def CheckEventPercentage(
             if updated_event_id is None:
                 raise KnownError(f"Unable to update event {event.id}")
 
-        str_date = event.event_date.strftime("%B %-d")
-        if event.last_update + updates_counted < 4:
-            followup = (
-                f"Congratulations! {str_date}'s {event.event_name} is now "
-                f"{percent_reported:.0%} reported!"
-            )
-        elif event.is_complete:
-            followup = (
-                f"Congratulations! {str_date}'s {event.event_name} is now fully "
-                "reported! Thank you to all who reported their archetypes!"
-            )
-            table = await OneEventDetails(event)
-            final = BuildTableOutput(table.title, table.headers, table.data)
+        followup, final = await BuildEventReportingProgressMessages(
+            event, percent_reported, target_update
+        )
     return followup, final, updates_counted

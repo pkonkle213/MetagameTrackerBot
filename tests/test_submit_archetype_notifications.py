@@ -4,6 +4,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 from services import archetype_notification_service as notifications
+from services import event_reporting_progress_presentation_service as progress_presentation
 from services import event_reporting_progress_service as progress_service
 from services import submit_archetype_service as service
 from tuple_conversions import Event, PlayerArchetype
@@ -133,9 +134,11 @@ class CheckEventPercentageTests(unittest.IsolatedAsyncioTestCase):
                 new=AsyncMock(return_value=1.0),
             ),
             patch.object(progress_service, "UpdateEvent", new=AsyncMock(return_value=1)),
-            patch.object(progress_service, "OneEventDetails", new=AsyncMock(return_value=table)),
             patch.object(
-                progress_service,
+                progress_presentation, "OneEventDetails", new=AsyncMock(return_value=table)
+            ),
+            patch.object(
+                progress_presentation,
                 "BuildTableOutput",
                 return_value=["```Event Details chunk 1```", "```Event Details chunk 2```"],
             ),
