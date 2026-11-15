@@ -5,10 +5,23 @@ from unittest.mock import AsyncMock, patch
 from custom_errors import KnownError
 from data.commands_data import CommandAccessContext
 from output_builder import BuildTableOutput
+from services.commands_presentation_service import BuildCommandsHereOutput
 from services.commands_services import GetCommandsUser
 
 
 class CommandsServiceTests(unittest.IsolatedAsyncioTestCase):
+    def test_here_commands_presentation_uses_requirement_column(self):
+        output = BuildCommandsHereOutput([("/submit data", "Submitter")])
+
+        self.assertEqual(
+            output,
+            BuildTableOutput(
+                "Commands in this channel",
+                ["Name", "Requirement"],
+                [("/submit data", "Submitter")],
+            ),
+        )
+
     async def test_for_me_uses_table_layout_with_personalized_command_rows(self):
         objects = SimpleNamespace(
             store=None,

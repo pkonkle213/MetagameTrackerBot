@@ -1,13 +1,16 @@
-from output_builder import BuildTableOutput
 from tuple_conversions import InteractionObjects
 from checks import isMTStore, isMTSubmitter
-from discord import Interaction, Member, Guild
+from discord import Member, Guild
 from data.commands_data import (
     CommandAccessContext,
     GetHereCommands,
     GetUserCommands,
 )
 from services.command_error_service import KnownError
+from services.commands_presentation_service import (
+    BuildCommandsHereOutput,
+    BuildCommandsUserOutput,
+)
 import timedposts.automated_paid_users as apu
 
 
@@ -28,10 +31,7 @@ async def GetCommandsHere(
     commands = await GetHereCommands(context)
     if not commands:
         raise KnownError("No commands found for this channel")
-    output = BuildTableOutput(
-        "Commands in this channel", ["Name", "Requirement"], commands
-    )
-    return output
+    return BuildCommandsHereOutput(commands)
 
 
 async def GetCommandsUser(
@@ -51,11 +51,4 @@ async def GetCommandsUser(
     commands = await GetUserCommands(context)
     if not commands:
         raise KnownError("No commands found for this channel")
-    display_commands = [
-        (name, description or "No description") for name, description in commands
-    ]
-    return BuildTableOutput(
-        "Commands available to you",
-        ["Name", "Description"],
-        display_commands,
-    )
+    return BuildCommandsUserOutput(commands)
