@@ -3,10 +3,7 @@ from io import BytesIO
 from discord import File, Interaction
 
 from data.metagame_heatmap_data import MetagameHeatmapRow
-from services.metagame_heatmap_renderer import (
-    BuildMetagameHeatmapImage,
-    SelectTopArchetypes,
-)
+from services.metagame_heatmap_renderer import BuildMetagameHeatmapImage
 
 
 async def SendMetagameHeatmap(

@@ -6,12 +6,14 @@ from output_builder import BuildTableOutput
 from services.command_error_service import Error
 from services.date_functions import BuildDateRange, FormatDateRange
 from services.metagame_heatmap_services import SendMetagameHeatmap
+from services.metagame_heatmap_context_service import (
+    GetMetagameHeatmapForContext,
+)
 from services.metagame_services import (
     GetMetagameForContext,
 )
 from checks import IsPaidStore
 from settings import DATAGUILDID
-from data.metagame_heatmap_data import GetMetagameHeatmap
 
 
 class MetagameCommand(commands.Cog):
@@ -93,24 +95,11 @@ class MetagameCommand(commands.Cog):
         date_start, date_end = BuildDateRange(start_date, end_date, objects.format, 52)
         display_start, display_end = FormatDateRange(date_start, date_end)
 
-        if interaction.guild_id == DATAGUILDID:
-            scope, scope_id = "data", None
-        elif objects.store:
-            scope, scope_id = "store", objects.store.discord_id
-        elif objects.hub:
-            scope, scope_id = "hub", objects.hub.discord_id
-        else:
-            raise KnownError(
-                "This channel is not set up with a store or hub to view a metagame."
-            )
-
-        rows = await GetMetagameHeatmap(
-            objects.game.id,
-            objects.format.id,
+        rows = await GetMetagameHeatmapForContext(
+            objects,
+            interaction.guild_id == DATAGUILDID,
             date_start,
             date_end,
-            scope,
-            scope_id,
         )
         if not rows:
             await interaction.followup.send(
