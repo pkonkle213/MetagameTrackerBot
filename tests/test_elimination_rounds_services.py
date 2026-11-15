@@ -1,10 +1,15 @@
 import unittest
+from datetime import date
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, patch
 
 from custom_errors import KnownError
-from services.elimination_rounds_services import (
+from services.elimination_rounds_presentation_service import (
     BuildEliminationPairingOutput,
     BuildEliminationStandingOutput,
 )
+from services import elimination_rounds_services
+from tuple_conversions import ReportedAsEnum
 
 
 class EliminationRoundPresentationTests(unittest.TestCase):
@@ -95,6 +100,26 @@ class EliminationRoundPresentationTests(unittest.TestCase):
 
         with self.assertRaisesRegex(KnownError, "top-eight pairing bracket"):
             BuildEliminationPairingOutput(data)
+
+
+class EliminationRoundServiceTests(unittest.IsolatedAsyncioTestCase):
+    async def test_standings_are_formatted_after_loading(self):
+        event = SimpleNamespace(
+            event_date=date(2026, 3, 8),
+            event_name="City Open",
+            reported_as=ReportedAsEnum.Standings.value,
+        )
+        standings = [("Winner", 3, 0, 0)]
+
+        with patch.object(
+            elimination_rounds_services,
+            "GetEliminationStandings",
+            new=AsyncMock(return_value=standings),
+        ) as get_standings:
+            output = await elimination_rounds_services.GetEliminationRoundData(event)
+
+        get_standings.assert_awaited_once_with(event)
+        self.assertEqual(output, "```03/08/2026 - City Open's Top 8:\nWinner:\n  Winner```")
 
 
 if __name__ == "__main__":

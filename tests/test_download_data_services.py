@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 from services import download_data_services
-from services.download_file_service import ConvertRowsToFile
+from services.download_file_service import ConvertRowsToFile, DownloadReport
 
 
 class DownloadDataServiceTests(unittest.TestCase):
@@ -19,8 +19,9 @@ class DownloadDataServiceTests(unittest.TestCase):
                     "line one\nline two",
                 )
             ],
-            "player-data",
-            ["PLAYER_NAME", "ARCHETYPE", "NOTES"],
+            DownloadReport(
+                "player-data", ("PLAYER_NAME", "ARCHETYPE", "NOTES")
+            ),
         )
 
         with file.fp:

@@ -5,7 +5,13 @@ from discord import File
 from custom_errors import KnownError
 from tuple_conversions import InteractionObjects, Store
 from services.date_functions import BuildDateRange, FormatDateRange
-from services.download_file_service import ConvertRowsToFile
+from services.download_file_service import (
+    PLAYER_ROUND_REPORT,
+    PLAYER_STANDING_REPORT,
+    STORE_PARTICIPANT_REPORT,
+    STORE_ROUND_REPORT,
+    ConvertRowsToFile,
+)
 from data.download_data import (
     GetStoreStandingData,
     GetStorePairingData,
@@ -37,37 +43,14 @@ async def GetStoreData(
         objects.store, objects.game, objects.format, date_start, date_end
     )
     if len(participant_data) != 0:
-        header = [
-            "GAME",
-            "FORMAT",
-            "DATE",
-            "PLAYER_NAME",
-            "ARCHETYPE_PLAYED",
-            "WINS",
-            "LOSSES",
-            "DRAWS",
-        ]
-        files.append(
-            ConvertRowsToFile(participant_data, "MyStoreParticipantData", header)
-        )
+        files.append(ConvertRowsToFile(participant_data, STORE_PARTICIPANT_REPORT))
         message += " Participant data is attached."
 
     round_data = await GetStorePairingData(
         objects.store, objects.game, objects.format, date_start, date_end
     )
     if len(round_data) != 0:
-        header = [
-            "GAME",
-            "FORMAT",
-            "DATE",
-            "ROUND",
-            "PLAYER_NAME",
-            "ARCHETYPE_PLAYED",
-            "OPPONENT_NAME",
-            "OPPONENT_ARCHETYPE",
-            "RESULT",
-        ]
-        files.append(ConvertRowsToFile(round_data, "MyStoreRoundByRoundData", header))
+        files.append(ConvertRowsToFile(round_data, STORE_ROUND_REPORT))
         message += " Round by round data is attached."
 
     return message, files
@@ -90,30 +73,12 @@ async def GetPlayerData(
         objects.store, objects.game, objects.format, date_start, date_end, user_id
     )
     if len(participant_data) != 0:
-        header = [
-            "GAME",
-            "FORMAT",
-            "DATE",
-            "ARCHETYPE_PLAYED",
-            "WINS",
-            "LOSSES",
-            "DRAWS",
-        ]
-        files.append(ConvertRowsToFile(participant_data, "MyEventResultsData", header))
+        files.append(ConvertRowsToFile(participant_data, PLAYER_STANDING_REPORT))
 
     round_data = await GetPlayerPairingData(
         objects.store, objects.game, objects.format, date_start, date_end, user_id
     )
     if len(round_data) != 0:
-        header = [
-            "GAME",
-            "FORMAT",
-            "DATE",
-            "ROUND",
-            "ARCHETYPE_PLAYED",
-            "OPPONENT_ARCHETYPE",
-            "RESULT",
-        ]
-        files.append(ConvertRowsToFile(round_data, "MyRoundByRoundData", header))
+        files.append(ConvertRowsToFile(round_data, PLAYER_ROUND_REPORT))
 
     return message, files
