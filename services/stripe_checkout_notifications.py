@@ -4,7 +4,9 @@ import logging
 import discord
 
 import settings
-import timedposts.automated_paid_users as apu
+from services.stripe_checkout_access_service import (
+    UpdatePaidAccess as _update_paid_access,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -28,13 +30,6 @@ async def _send_payment_confirmation_to_channel(
         logger.exception(
             "Failed to send Stripe payment confirmation to configured channel"
         )
-
-
-async def _update_paid_access(tier: object) -> None:
-    if tier == "store":
-        await apu.UpdatePaidStores()
-    elif tier == "player":
-        await apu.UpdatePaidUsers()
 
 
 async def _send_subscriber_thank_you(
@@ -100,21 +95,9 @@ async def _apply_recorded_checkout_effects(
     tier: str,
     subscription_id: str | None,
 ) -> None:
-    await _update_paid_access(metadata.get("tier"))
+    """Compatibility wrapper for older checkout-effect imports."""
+    from services.stripe_checkout_effects_service import ApplyRecordedCheckoutEffects
 
-    discord_user_id = metadata.get("discord_user_id")
-    if isinstance(discord_user_id, str) and discord_user_id.isdigit():
-        await _send_subscriber_thank_you(
-            bot,
-            discord_user_id,
-            metadata.get("discord_user_name", "Unknown"),
-            tier,
-            metadata.get("discord_guild_id"),
-        )
-
-    await _send_payment_confirmation_to_channel(
-        bot,
-        _build_payment_confirmation_message(
-            session, metadata, amount, subscription_id
-        ),
+    await ApplyRecordedCheckoutEffects(
+        bot, session, metadata, amount, tier, subscription_id
     )
