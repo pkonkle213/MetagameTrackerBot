@@ -134,7 +134,13 @@ class StoreRepositoryTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_update_hub_returns_none_when_hub_is_missing(self):
         result, connection = await self.run_query(
-            UpdateHub, self.interaction(), 123, "Hub", "https://invite"
+            UpdateHub,
+            123,
+            "Hub",
+            "https://invite",
+            "Store Guild",
+            98,
+            "Owner",
         )
         self.assertIsNone(result)
         self.assertEqual(len(connection.fake_cursor.commands), 1)
@@ -142,7 +148,14 @@ class StoreRepositoryTests(unittest.IsolatedAsyncioTestCase):
     async def test_update_hub_updates_records_in_one_connection(self):
         interaction = self.interaction()
         result, connection = await self.run_query(
-            UpdateHub, interaction, 123, "Hub", "https://invite", one=123
+            UpdateHub,
+            123,
+            "Hub",
+            "https://invite",
+            interaction.guild.name,
+            interaction.guild.owner_id,
+            interaction.guild.owner.name,
+            one=123,
         )
 
         self.assertEqual(result, 123)
@@ -159,12 +172,14 @@ class StoreRepositoryTests(unittest.IsolatedAsyncioTestCase):
     async def test_update_store_returns_none_when_store_is_missing(self):
         result, connection = await self.run_query(
             UpdateStore,
-            self.interaction(),
             SimpleNamespace(discord_id=123),
             "Store",
             "Address",
             None,
             None,
+            "Store Guild",
+            98,
+            "Owner",
         )
         self.assertIsNone(result)
         self.assertEqual(len(connection.fake_cursor.commands), 1)
@@ -173,12 +188,14 @@ class StoreRepositoryTests(unittest.IsolatedAsyncioTestCase):
         store = SimpleNamespace(discord_id=123)
         result, connection = await self.run_query(
             UpdateStore,
-            self.interaction(),
             store,
             "Store",
             "Address",
             "client",
             "secret",
+            "Store Guild",
+            98,
+            "Owner",
             one=123,
         )
 

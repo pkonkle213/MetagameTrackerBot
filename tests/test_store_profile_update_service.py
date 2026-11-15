@@ -13,11 +13,17 @@ def make_interaction(db_objects):
     )
 
 
+def make_profile_interaction():
+    owner = SimpleNamespace(name="Owner")
+    guild = SimpleNamespace(name="Store Guild", owner_id=98, owner=owner)
+    return SimpleNamespace(guild=guild)
+
+
 class ProfileUpdateServiceTests(unittest.IsolatedAsyncioTestCase):
     async def test_store_and_hub_profiles_use_a_continuation_step(self):
         store = SimpleNamespace(discord_id=10)
         hub = SimpleNamespace(discord_id=20)
-        submitted_interaction = SimpleNamespace()
+        submitted_interaction = make_profile_interaction()
         modal = SimpleNamespace(
             is_submitted=True,
             new_interaction=submitted_interaction,
@@ -52,12 +58,14 @@ class ProfileUpdateServiceTests(unittest.IsolatedAsyncioTestCase):
 
         interaction.response.send_modal.assert_awaited_once_with(modal)
         update_store.assert_awaited_once_with(
-            submitted_interaction,
             store,
             "Updated store",
             "Address",
             None,
             None,
+            "Store Guild",
+            98,
+            "Owner",
         )
         update_hubs.assert_awaited_once_with(store, None, None, [20])
         self.assertEqual(result.interaction, submitted_interaction)
@@ -66,7 +74,7 @@ class ProfileUpdateServiceTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_store_only_context_updates_without_hub_continuation(self):
         store = SimpleNamespace(discord_id=10)
-        submitted_interaction = SimpleNamespace()
+        submitted_interaction = make_profile_interaction()
         modal = SimpleNamespace(
             is_submitted=True,
             new_interaction=submitted_interaction,
@@ -107,7 +115,7 @@ class ProfileUpdateServiceTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_hub_only_context_updates_without_a_store_modal(self):
         hub = SimpleNamespace(discord_id=20)
-        submitted_interaction = SimpleNamespace()
+        submitted_interaction = make_profile_interaction()
         modal = SimpleNamespace(
             is_submitted=True,
             new_interaction=submitted_interaction,
@@ -131,7 +139,7 @@ class ProfileUpdateServiceTests(unittest.IsolatedAsyncioTestCase):
 
         interaction.response.send_modal.assert_awaited_once_with(modal)
         update_hub.assert_awaited_once_with(
-            submitted_interaction, 20, "Updated hub", None
+            20, "Updated hub", None, "Store Guild", 98, "Owner"
         )
         self.assertEqual(result.interaction, submitted_interaction)
         self.assertIsNone(result.view)

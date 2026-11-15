@@ -75,14 +75,18 @@ async def _update_store_profile(
         raise KnownError("Modal not submitted correctly")
 
     submitted_interaction = modal.new_interaction
+    guild = submitted_interaction.guild
+    owner = guild.owner
     if (
         await UpdateStore(
-            submitted_interaction,
             store,
             modal.submitted_store_name,
             modal.submitted_store_address,
             modal.submitted_melee_id,
             modal.submitted_melee_secret,
+            guild.name,
+            guild.owner_id,
+            owner.name,
         )
         is None
     ):
@@ -122,7 +126,19 @@ async def _SaveHubProfile(
     hub_name: str,
     hub_invite: str | None,
 ) -> None:
-    if await UpdateHub(interaction, hub.discord_id, hub_name, hub_invite) is None:
+    guild = interaction.guild
+    owner = guild.owner
+    if (
+        await UpdateHub(
+            hub.discord_id,
+            hub_name,
+            hub_invite,
+            guild.name,
+            guild.owner_id,
+            owner.name,
+        )
+        is None
+    ):
         raise KnownError(f"Unable to update hub: {hub.discord_id}")
 
 

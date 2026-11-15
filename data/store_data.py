@@ -1,6 +1,4 @@
 import logging
-
-from discord import Interaction, Guild, Member
 from infrastructure.database import database_connection
 from psycopg.rows import class_row, scalar_row
 from tuple_conversions import Store, Event, ChannelFormatMapping, Hub, Game, Format
@@ -9,7 +7,12 @@ logger = logging.getLogger(__name__)
 
 
 async def UpdateHub(
-    interaction: Interaction, discord_id: int, hub_name: str, hub_invite: str
+    discord_id: int,
+    hub_name: str,
+    hub_invite: str | None,
+    discord_name: str,
+    owner_id: int,
+    owner_name: str,
 ) -> int | None:
     async with (
         database_connection() as conn,
@@ -34,10 +37,8 @@ async def UpdateHub(
             , owner_name = %s
         WHERE discord_id = %s
         """
-        guild: Guild = interaction.guild
-        owner: Member = guild.owner
         await cur.execute(
-            discord_command, [guild.name, guild.owner_id, owner.name, discord_id]
+            discord_command, [discord_name, owner_id, owner_name, discord_id]
         )
         return row
 
@@ -88,12 +89,14 @@ async def UpdateApprovedHubs(
 
 
 async def UpdateStore(
-    interaction: Interaction,
     store: Store,
     store_name: str,
     store_address: str,
     melee_id: str | None,
     melee_secret: str | None,
+    discord_name: str,
+    owner_id: int,
+    owner_name: str,
 ) -> int | None:
     async with (
         database_connection() as conn,
@@ -124,11 +127,9 @@ async def UpdateStore(
             , owner_name = %s
         WHERE discord_id = %s
         """
-        guild: Guild = interaction.guild
-        owner: Member = guild.owner
         await cur.execute(
             discord_command,
-            [guild.name, guild.owner_id, owner.name, store.discord_id],
+            [discord_name, owner_id, owner_name, store.discord_id],
         )
         return row
 
