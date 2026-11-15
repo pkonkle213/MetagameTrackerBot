@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import AsyncMock, patch
 
-from data.map_claim_feed_data import AddClaimFeedMap
+from data.map_claim_feed_data import AddClaimFeedMap, GetArchetypeFeed
 
 
 class FakeCursor:
@@ -67,6 +67,18 @@ class ClaimFeedRepositoryTests(unittest.IsolatedAsyncioTestCase):
             result = await AddClaimFeedMap(1, 2, 3)
 
         self.assertIsNone(result)
+
+    async def test_get_archetype_feed_returns_channel_id(self):
+        connection = FakeConnection(42)
+        with patch(
+            "infrastructure.database.AsyncConnection.connect",
+            new=AsyncMock(return_value=connection),
+        ) as connect:
+            result = await GetArchetypeFeed(1, 3)
+
+        connect.assert_awaited_once()
+        self.assertEqual(result, 42)
+        self.assertEqual(connection.fake_cursor.parameters, [1, 3])
 
 
 if __name__ == "__main__":

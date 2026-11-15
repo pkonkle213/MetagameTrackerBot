@@ -1,6 +1,8 @@
 import logging
 from infrastructure.database import database_connection
 from psycopg.rows import class_row, scalar_row
+from data.discord_data import AddDiscord
+from data.map_claim_feed_data import GetArchetypeFeed
 from tuple_conversions import Store, Event, ChannelFormatMapping, Hub, Game, Format
 
 logger = logging.getLogger(__name__)
@@ -155,27 +157,6 @@ async def GetFormatMapByEvent(event: Event) -> ChannelFormatMapping | None:
         return await cur.fetchone()
 
 
-async def AddDiscord(
-    discord_id: int, discord_name: str, owner_id: int, owner_name: str
-) -> int | None:
-    async with (
-        database_connection() as conn,
-        conn.cursor(row_factory=scalar_row) as cur,
-    ):
-        command = """
-        INSERT INTO discords (discord_id, discord_name, owner_id, owner_name)
-        VALUES (%s, %s, %s, %s)
-        ON CONFLICT (discord_id) DO UPDATE
-        SET discord_name = %s, owner_id = %s, owner_name = %s
-        RETURNING discord_id
-        """
-
-        criteria = [discord_id, discord_name, owner_id, owner_name]
-        await cur.execute(command, criteria + criteria[1:])
-        await conn.commit()
-        return await cur.fetchone()
-
-
 async def AddStore(discord_id: int) -> int | None:
     async with (
         database_connection() as conn,
@@ -189,23 +170,4 @@ async def AddStore(discord_id: int) -> int | None:
 
         await cur.execute(command, [discord_id])
         await conn.commit()
-        return await cur.fetchone()
-
-
-async def GetArchetypeFeed(discord_id: int, game_id: int) -> int | None:
-    async with (
-        database_connection() as conn,
-        conn.cursor(row_factory=scalar_row) as cur,
-    ):
-        command = """
-        SELECT
-            channel_id
-        FROM
-            archetype_feeds
-        WHERE
-            discord_id = %s
-            AND game_id = %s
-        """
-
-        await cur.execute(command, [discord_id, game_id])
         return await cur.fetchone()

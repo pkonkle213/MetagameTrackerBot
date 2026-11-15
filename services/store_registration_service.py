@@ -4,7 +4,8 @@ from discord import Guild
 from discord.ext import commands
 
 from custom_errors import KnownError
-from data.store_data import AddDiscord, AddStore
+from data.discord_data import AddDiscord
+from data.store_data import AddStore
 from discord_messages import MessageUser
 from services.input_services import ConvertInput
 from services.store_channel_mapping_service import (

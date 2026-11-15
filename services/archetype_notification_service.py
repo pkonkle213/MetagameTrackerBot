@@ -3,7 +3,8 @@ from discord.ext import commands
 
 import settings
 from custom_errors import KnownError
-from data.store_data import GetArchetypeFeed, GetFormatMapByEvent
+from data.map_claim_feed_data import GetArchetypeFeed
+from data.store_data import GetFormatMapByEvent
 from discord_messages import MessageChannel
 from services.event_reporting_progress_service import CheckEventPercentage
 from services.message_hubs_services import MessageHubs
