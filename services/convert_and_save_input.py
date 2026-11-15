@@ -1,5 +1,3 @@
-import logging
-
 from api_calls.melee_tournaments import GetMeleeTournamentData
 from incoming_message_conversions.melee import MeleeJsonPairings
 from discord import Attachment
@@ -7,13 +5,15 @@ from tuple_conversions import Event, DataConverted, Store
 from data_translation import ConvertCSVToData, ConvertMessageToData
 from datetime import datetime
 from custom_errors import KnownError
-from services.object_storage_service import upload_bytes, upload_json, upload_string
+from services.submission_source_archive_service import (
+    ArchiveCSVSourceFile,
+    ArchiveManualSourceFile,
+    ArchiveMeleeSourceFile,
+)
 from services.submission_source_path_service import BuildFilePath
 import pandas as pd
 import pytz
 import io
-
-logger = logging.getLogger(__name__)
 
 
 async def ConvertAndUploadMeleeTournament(
@@ -48,13 +48,7 @@ async def ConvertAndUploadMeleeTournament(
             "after confirmation."
         )
 
-    staged_source_files = ()
-    try:
-        upload_json(json_data, file_path)
-    except Exception:
-        logger.exception("Unable to archive Melee source data")
-    else:
-        staged_source_files = (file_path,)
+    staged_source_files = ArchiveMeleeSourceFile(json_data, file_path)
 
     return DataConverted(
         data,
@@ -91,13 +85,7 @@ async def ConvertAndUploadCSV(
 
     custom_event_id = int(filename_split[2])
 
-    staged_source_files = ()
-    try:
-        upload_bytes(csv_data, file_path)
-    except Exception:
-        logger.exception("Unable to archive CSV source data")
-    else:
-        staged_source_files = (file_path,)
+    staged_source_files = ArchiveCSVSourceFile(csv_data, file_path)
 
     return DataConverted(
         submitted_data.pairings_data,
@@ -133,12 +121,6 @@ def ConvertAndUploadMessage(
 
     converted_data = ConvertMessageToData(data)
 
-    staged_source_files = ()
-    try:
-        upload_string(submission, save_path)
-    except Exception:
-        logger.exception("Unable to archive manual source data")
-    else:
-        staged_source_files = (save_path,)
+    staged_source_files = ArchiveManualSourceFile(submission, save_path)
 
     return converted_data._replace(staged_source_files=staged_source_files)

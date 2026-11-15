@@ -7,6 +7,7 @@ from commands.submit_commands import SubmitDataAndArchetypes as SubmitDataChecke
 from custom_errors import KnownError
 from incoming_message_conversions.melee import MeleePairingsResult
 from services import convert_and_save_input as convert_input
+from services import submission_source_archive_service as source_archive
 from services import submit_data_review_service as review_service
 from services import submit_data_workflow as workflow
 from services import event_submission_notifications as notifications
@@ -623,7 +624,7 @@ class UploadedSourceTrackingTests(unittest.IsolatedAsyncioTestCase):
                 convert_input.pd, "read_csv", return_value=SimpleNamespace(empty=False)
             ),
             patch.object(convert_input, "ConvertCSVToData", return_value=converted_csv),
-            patch.object(convert_input, "upload_bytes") as upload,
+            patch.object(source_archive, "upload_bytes") as upload,
         ):
             result = await convert_input.ConvertAndUploadCSV(
                 "/upload/source.csv", csv_file
@@ -646,11 +647,11 @@ class UploadedSourceTrackingTests(unittest.IsolatedAsyncioTestCase):
             ),
             patch.object(convert_input, "ConvertCSVToData", return_value=converted_csv),
             patch.object(
-                convert_input,
+                source_archive,
                 "upload_bytes",
                 side_effect=RuntimeError("storage unavailable"),
             ),
-            self.assertLogs(convert_input.logger, level="ERROR") as captured,
+            self.assertLogs(source_archive.logger, level="ERROR") as captured,
         ):
             result = await convert_input.ConvertAndUploadCSV(
                 "/upload/source.csv", csv_file
@@ -679,7 +680,7 @@ class UploadedSourceTrackingTests(unittest.IsolatedAsyncioTestCase):
                 convert_input, "MeleeJsonPairings",
                 return_value=MeleePairingsResult(PAIRINGS, [], {}),
             ),
-            patch.object(convert_input, "upload_json") as upload,
+            patch.object(source_archive, "upload_json") as upload,
         ):
             result = await convert_input.ConvertAndUploadMeleeTournament(
                 make_event(), "tournament", STORE, "/upload/source.json"
@@ -705,7 +706,7 @@ class UploadedSourceTrackingTests(unittest.IsolatedAsyncioTestCase):
                 convert_input, "MeleeJsonPairings",
                 return_value=MeleePairingsResult(PAIRINGS, [], {}),
             ),
-            patch.object(convert_input, "upload_json"),
+            patch.object(source_archive, "upload_json"),
         ):
             result = await convert_input.ConvertAndUploadMeleeTournament(
                 make_event(), "tournament", STORE, "/upload/source.json"
@@ -726,7 +727,7 @@ class UploadedSourceTrackingTests(unittest.IsolatedAsyncioTestCase):
 
         with (
             patch.object(convert_input, "ConvertMessageToData", return_value=converted),
-            patch.object(convert_input, "upload_string") as upload,
+            patch.object(source_archive, "upload_string") as upload,
         ):
             result = convert_input.ConvertAndUploadMessage(
                 event, "/upload/source.txt", "sample event data"

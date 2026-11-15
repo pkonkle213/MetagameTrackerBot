@@ -1,13 +1,11 @@
-import csv
 from datetime import date
-from io import BytesIO, StringIO
-from typing import Any
 
 from discord import File
 
 from custom_errors import KnownError
 from tuple_conversions import InteractionObjects, Store
 from services.date_functions import BuildDateRange, FormatDateRange
+from services.download_file_service import ConvertRowsToFile
 from data.download_data import (
     GetStoreStandingData,
     GetStorePairingData,
@@ -119,14 +117,3 @@ async def GetPlayerData(
         files.append(ConvertRowsToFile(round_data, "MyRoundByRoundData", header))
 
     return message, files
-
-
-def ConvertRowsToFile(
-    data: list[Any], filename: str, header: list[str]
-) -> File:
-    output = StringIO(newline="")
-    writer = csv.writer(output, lineterminator="\n")
-    writer.writerow(header)
-    writer.writerows(data)
-    content = output.getvalue().encode("utf-8")
-    return File(BytesIO(content), filename=f"{filename}.csv")

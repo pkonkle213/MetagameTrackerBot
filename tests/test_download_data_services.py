@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 from services import download_data_services
-from services.download_data_services import ConvertRowsToFile
+from services.download_file_service import ConvertRowsToFile
 
 
 class DownloadDataServiceTests(unittest.TestCase):
