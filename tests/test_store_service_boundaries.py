@@ -40,10 +40,10 @@ class StoreServiceBoundaryTests(unittest.IsolatedAsyncioTestCase):
         guild = SimpleNamespace(id=123, categories=[])
         with (
             patch(
-                "services.store_registration_service.GetGameOptions",
+                "services.store_channel_mapping_service.GetGameOptions",
                 new=AsyncMock(side_effect=RuntimeError("database unavailable")),
             ),
-            self.assertLogs("services.store_registration_service", level="ERROR"),
+            self.assertLogs("services.store_channel_mapping_service", level="ERROR"),
         ):
             messages, mapped = await MapCategoriesAndChannels(guild)
 

@@ -2,7 +2,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
-from services import store_registration_service
+from services import store_channel_mapping_service
 
 
 class StoreCategoryMappingTests(unittest.IsolatedAsyncioTestCase):
@@ -14,23 +14,23 @@ class StoreCategoryMappingTests(unittest.IsolatedAsyncioTestCase):
         game = SimpleNamespace(id=1, game_name="pokemon")
         with (
             patch.object(
-                store_registration_service,
+                store_channel_mapping_service,
                 "GetGameOptions",
                 new=AsyncMock(return_value=[game]),
             ),
-            patch.object(store_registration_service, "MatchGame", return_value=game),
+            patch.object(store_channel_mapping_service, "MatchGame", return_value=game),
             patch.object(
-                store_registration_service,
+                store_channel_mapping_service,
                 "AddGameMap",
                 new=AsyncMock(return_value=False),
             ),
             patch.object(
-                store_registration_service,
+                store_channel_mapping_service,
                 "GetFormatsByGameId",
                 new=AsyncMock(return_value=[]),
             ),
         ):
-            output, mapping = await store_registration_service.MapCategoriesAndChannels(
+            output, mapping = await store_channel_mapping_service.MapCategoriesAndChannels(
                 self.make_guild()
             )
 
@@ -41,23 +41,23 @@ class StoreCategoryMappingTests(unittest.IsolatedAsyncioTestCase):
         game = SimpleNamespace(id=1, game_name="pokemon")
         with (
             patch.object(
-                store_registration_service,
+                store_channel_mapping_service,
                 "GetGameOptions",
                 new=AsyncMock(return_value=[game]),
             ),
-            patch.object(store_registration_service, "MatchGame", return_value=game),
+            patch.object(store_channel_mapping_service, "MatchGame", return_value=game),
             patch.object(
-                store_registration_service,
+                store_channel_mapping_service,
                 "AddGameMap",
                 new=AsyncMock(return_value=True),
             ),
             patch.object(
-                store_registration_service,
+                store_channel_mapping_service,
                 "GetFormatsByGameId",
                 new=AsyncMock(return_value=[]),
             ),
         ):
-            output, mapping = await store_registration_service.MapCategoriesAndChannels(
+            output, mapping = await store_channel_mapping_service.MapCategoriesAndChannels(
                 self.make_guild()
             )
 
@@ -79,29 +79,29 @@ class StoreCategoryMappingTests(unittest.IsolatedAsyncioTestCase):
 
         with (
             patch.object(
-                store_registration_service,
+                store_channel_mapping_service,
                 "GetGameOptions",
                 new=AsyncMock(return_value=[game]),
             ),
-            patch.object(store_registration_service, "MatchGame", return_value=game),
+            patch.object(store_channel_mapping_service, "MatchGame", return_value=game),
             patch.object(
-                store_registration_service,
+                store_channel_mapping_service,
                 "AddGameMap",
                 new=AsyncMock(return_value=True),
             ),
             patch.object(
-                store_registration_service,
+                store_channel_mapping_service,
                 "GetFormatsByGameId",
                 new=AsyncMock(return_value=[format]),
             ),
-            patch.object(store_registration_service, "MatchFormat", return_value=format),
+            patch.object(store_channel_mapping_service, "MatchFormat", return_value=format),
             patch.object(
-                store_registration_service,
+                store_channel_mapping_service,
                 "AddFormatMap",
                 new=AsyncMock(return_value=True),
             ) as add_format_map,
         ):
-            output, mapping = await store_registration_service.MapCategoriesAndChannels(guild)
+            output, mapping = await store_channel_mapping_service.MapCategoriesAndChannels(guild)
 
         add_format_map.assert_awaited_once_with(100, 2, 300)
         self.assertEqual(
