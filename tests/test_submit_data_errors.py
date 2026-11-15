@@ -5,6 +5,8 @@ from unittest.mock import AsyncMock, Mock, patch
 
 from custom_errors import KnownError
 from input_modals import submit_csv_modal, submit_data_modal, submit_melee_modal
+from services import submission_error_presentation_service as error_presentation
+from services.submission_result_validation_service import EnsureConvertedResults
 from services import staged_source_cleanup_service as source_cleanup
 from services import submit_data_workflow as workflow
 from tuple_conversions import DataConverted, Event, Store
@@ -30,6 +32,33 @@ def make_event() -> Event:
 
 
 STORE = Store(1234, "Example Store", "Example Store", 1, "Owner", "", True, 1, True)
+
+
+class SubmissionErrorPresentationTests(unittest.TestCase):
+    def test_expected_error_is_formatted_without_marking_it_unexpected(self):
+        result = error_presentation.BuildSubmissionFailurePresentation(
+            KnownError("Check the submitted values."), "CSV"
+        )
+
+        self.assertFalse(result.unexpected)
+        self.assertEqual(
+            result.message,
+            "Could not process your CSV submission: Check the submitted values. "
+            "No event results were saved.",
+        )
+
+    def test_unexpected_error_uses_safe_public_message(self):
+        result = error_presentation.BuildSubmissionFailurePresentation(
+            RuntimeError("database credentials"), "manual data"
+        )
+
+        self.assertTrue(result.unexpected)
+        self.assertNotIn("database credentials", result.message)
+        self.assertIn("An unexpected error occurred", result.message)
+
+    def test_empty_converted_results_are_rejected(self):
+        with self.assertRaisesRegex(KnownError, "No usable event results"):
+            EnsureConvertedResults(DataConverted(None, None, None, None, None))
 
 
 def make_interaction():

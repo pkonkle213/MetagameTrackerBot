@@ -1,7 +1,8 @@
 import discord
 
 from services.convert_and_save_input import ConvertAndUploadMeleeTournament
-from services.submit_data_errors import EnsureConvertedResults, ReportSubmissionFailure
+from services.submit_data_errors import ReportSubmissionFailure
+from services.submission_result_validation_service import EnsureConvertedResults
 from tuple_conversions import DataConverted, Event, Store
 
 

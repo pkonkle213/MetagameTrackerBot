@@ -3,7 +3,8 @@ from uuid import uuid4
 import discord
 from custom_errors import KnownError
 from services.convert_and_save_input import ConvertAndUploadCSV
-from services.submit_data_errors import EnsureConvertedResults, ReportSubmissionFailure
+from services.submit_data_errors import ReportSubmissionFailure
+from services.submission_result_validation_service import EnsureConvertedResults
 from tuple_conversions import DataConverted, Event
 
 
