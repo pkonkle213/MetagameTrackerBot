@@ -3,11 +3,17 @@ from datetime import date
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
+from services import personal_history_presentation_service as presentation
 from services import personal_history_service as service
-from services.personal_history_service import _BuildPersonalHistoryOutput
 
 
 class PersonalHistoryServiceTests(unittest.TestCase):
+    def test_history_service_keeps_the_legacy_formatter_export(self):
+        self.assertIs(
+            service._BuildPersonalHistoryOutput,
+            presentation._BuildPersonalHistoryOutput,
+        )
+
     def test_hub_history_adds_store_column_and_uses_hub_name(self):
         objects = SimpleNamespace(
             hub=SimpleNamespace(hub_name="North Hub"),
@@ -17,10 +23,10 @@ class PersonalHistoryServiceTests(unittest.TestCase):
         data = [("2026-01-01", "Game", "Control")]
 
         with patch(
-            "services.personal_history_service.BuildTableOutput",
+            "services.personal_history_presentation_service.BuildTableOutput",
             return_value=["table"],
         ) as build_table:
-            result = _BuildPersonalHistoryOutput(objects, headers, data)
+            result = presentation._BuildPersonalHistoryOutput(objects, headers, data)
 
         self.assertEqual(result, ["table"])
         build_table.assert_called_once_with(
@@ -35,7 +41,7 @@ class PersonalHistoryServiceTests(unittest.TestCase):
             store=SimpleNamespace(store_name="Local Store"),
         )
 
-        result = _BuildPersonalHistoryOutput(objects, ["Date"], [])
+        result = presentation._BuildPersonalHistoryOutput(objects, ["Date"], [])
 
         self.assertEqual(result, ["No history found."])
 
@@ -63,7 +69,7 @@ class PersonalHistoryQueryTests(unittest.IsolatedAsyncioTestCase):
                 service, "GetHubStandingsHistory", new=AsyncMock()
             ) as get_hub,
             patch.object(
-                service, "BuildTableOutput", return_value=["table"]
+                presentation, "BuildTableOutput", return_value=["table"]
             ) as build_table,
         ):
             result = await service.GetPersonalStandingsHistory(
@@ -99,7 +105,7 @@ class PersonalHistoryQueryTests(unittest.IsolatedAsyncioTestCase):
                 new=AsyncMock(return_value=rows),
             ) as get_hub,
             patch.object(
-                service, "BuildTableOutput", return_value=["table"]
+                presentation, "BuildTableOutput", return_value=["table"]
             ) as build_table,
         ):
             result = await service.GetPersonalPairingsHistory(

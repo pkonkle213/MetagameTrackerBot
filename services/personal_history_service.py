@@ -7,32 +7,14 @@ from data.personal_history_data import (
     GetStorePairingsHistory,
     GetStoreStandingsHistory,
 )
-from output_builder import BuildTableOutput
 from psycopg.rows import TupleRow
 from services.date_functions import BuildDateRange
+from services.personal_history_presentation_service import (
+    _BuildPersonalHistoryOutput,
+)
 from tuple_conversions import InteractionObjects
 
 HistoryQuery = Callable[..., Awaitable[list[TupleRow]]]
-
-
-def _BuildPersonalHistoryOutput(
-    objects: InteractionObjects,
-    headers: list[str],
-    data: list[TupleRow],
-) -> list[str]:
-    if objects.hub:
-        headers.insert(2, "Store Name")
-
-    if not data:
-        return ["No history found."]
-
-    name = "You"
-    if objects.hub:
-        name = objects.hub.hub_name
-    elif objects.store:
-        name = objects.store.store_name
-
-    return BuildTableOutput(f"Personal History for {name.title()}", headers, data)
 
 
 async def _get_personal_history(
