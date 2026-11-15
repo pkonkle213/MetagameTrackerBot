@@ -1,6 +1,7 @@
 """HTTP adapter for Stripe webhooks and public legal pages."""
 
 import logging
+from functools import partial
 
 import discord
 import stripe
@@ -12,6 +13,9 @@ from application.stripe_checkout_completion import (
     process_checkout_session_completed,
 )
 from legal_pages import get_legal_page
+from services.stripe_checkout_notifications import (
+    _apply_recorded_checkout_effects,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -40,7 +44,9 @@ async def handle_stripe_webhook(
 
     if event.get("type") == "checkout.session.completed":
         try:
-            await process_checkout_session_completed(event, bot)
+            await process_checkout_session_completed(
+                event, partial(_apply_recorded_checkout_effects, bot)
+            )
         except InvalidCheckoutEvent:
             return web.Response(status=400, text="Invalid checkout event")
 

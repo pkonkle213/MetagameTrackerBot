@@ -1,14 +1,15 @@
 """Application flow for processing completed Stripe subscription checkouts."""
 
+from collections.abc import Awaitable, Callable
 from datetime import datetime, timezone
 from decimal import Decimal
 
-import discord
-
 from data import payments_data
-from services.stripe_checkout_notifications import (
-    _apply_recorded_checkout_effects,
-)
+
+CheckoutEffects = Callable[
+    [dict, dict, Decimal | None, str, str | None],
+    Awaitable[None],
+]
 
 
 class InvalidCheckoutEvent(ValueError):
@@ -45,9 +46,9 @@ def _stripe_event_datetime(value: object) -> datetime | None:
 
 
 async def process_checkout_session_completed(
-    event: dict, bot: discord.Client
+    event: dict, apply_checkout_effects: CheckoutEffects
 ) -> None:
-    """Record a paid subscription checkout and apply its one-time effects."""
+    """Record a paid checkout, then delegate its one-time effects."""
     session = event.get("data", {}).get("object", {})
     if (
         session.get("mode") != "subscription"
@@ -81,8 +82,7 @@ async def process_checkout_session_completed(
     )
 
     if inserted:
-        await _apply_recorded_checkout_effects(
-            bot,
+        await apply_checkout_effects(
             session,
             metadata,
             amount,
