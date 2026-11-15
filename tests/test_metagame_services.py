@@ -4,10 +4,9 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 from custom_errors import KnownError
+from data.metagame_data import FormatLockedMetagame, RegionLockedMetagame
 from services.metagame_services import (
-    FormatLockedMetagame,
     GetMetagameForContext,
-    RegionLockedMetagame,
 )
 from tuple_conversions import MetagameResult
 
@@ -149,7 +148,7 @@ class MetagameServiceTests(unittest.IsolatedAsyncioTestCase):
         expected = [MetagameResult("Control", 50.0, 60.0)]
 
         with patch(
-            "services.metagame_services.GetTheMetagame",
+            "data.metagame_data.GetTheMetagame",
             new=AsyncMock(return_value=expected),
         ) as get_metagame:
             result = await RegionLockedMetagame(
@@ -171,7 +170,7 @@ class MetagameServiceTests(unittest.IsolatedAsyncioTestCase):
         expected = [MetagameResult("Control", 50.0, 60.0)]
 
         with patch(
-            "services.metagame_services.GetTheMetagame",
+            "data.metagame_data.GetTheMetagame",
             new=AsyncMock(return_value=expected),
         ) as get_metagame:
             result = await FormatLockedMetagame(
