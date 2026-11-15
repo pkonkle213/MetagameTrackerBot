@@ -11,16 +11,6 @@ from input_modals.hub_profile_update import (
     HubProfileContinuationView,
     HubProfileModal,
 )
-from services.store_registration_service import (
-    AddDiscordToDatabase,
-    AddStoreToDatabase,
-    AssignStoreOwnerRoleInBotGuild,
-    CreateRole,
-    MapCategoriesAndChannels,
-    MatchFormat,
-    MatchGame,
-    NewStoreRegistration,
-)
 from tuple_conversions import Format, Game, Hub, Store
 
 
@@ -146,12 +136,4 @@ async def _SaveHubProfile(
 __all__ = [
     "ProfileUpdateResult",
     "UpdateDetails",
-    "NewStoreRegistration",
-    "AddDiscordToDatabase",
-    "AddStoreToDatabase",
-    "AssignStoreOwnerRoleInBotGuild",
-    "CreateRole",
-    "MapCategoriesAndChannels",
-    "MatchFormat",
-    "MatchGame",
 ]
