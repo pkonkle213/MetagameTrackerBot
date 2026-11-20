@@ -25,9 +25,14 @@ async def Error(
             )
         )
         feedback = "Something unexpected went wrong. It's been reported. Please try again in a few hours."
+        invocation_details = (
+            f"User ID: {interaction.user.id}\n"
+            f"Guild ID: {interaction.guild_id}"
+        )
+        traceback_limit = max(0, 2000 - len(invocation_details) - 7)
         await MessageChannel(
             bot,
-            f"```{error_traceback[:1994]}```",
+            f"{invocation_details}\n```{error_traceback[:traceback_limit]}```",
             BOTGUILDID,
             ERRORCHANNELID,
         )
