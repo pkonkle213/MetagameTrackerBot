@@ -1,6 +1,7 @@
 from discord import Interaction
 from discord.ext import commands
 
+from checks import isMTSubmitter
 from custom_errors import KnownError
 from data.archetype_data import (
     BulkAddArchetypes,
@@ -30,6 +31,7 @@ async def SubmitOpponentArchetypes(
     if interaction.guild is None:
         raise KnownError("This command must be used in a server.")
 
+    is_submitter = isMTSubmitter(interaction.guild, interaction.user)
     opponents = await GetOpponentArchetypes(
         event.id, interaction.user.id, interaction.guild_id
     )
@@ -38,7 +40,7 @@ async def SubmitOpponentArchetypes(
 
     changed: list[PlayerArchetype] = []
     final_interaction = await SubmitOpponentArchetypeBatch(
-        interaction, active_interaction, event, opponents, changed
+        interaction, active_interaction, event, opponents, changed, is_submitter
     )
     if changed:
         await NotifyArchetypeSubmission(
@@ -54,6 +56,7 @@ async def SubmitOpponentArchetypeBatch(
     event: Event,
     opponents: list[OpponentArchetype],
     all_changed: list[PlayerArchetype],
+    is_submitter: bool,
 ) -> Interaction | None:
     batch = opponents[:5]
     remaining_opponents = opponents[5:]
@@ -74,7 +77,7 @@ async def SubmitOpponentArchetypeBatch(
             interaction.user.name,
             interaction.guild_id,
             interaction.guild.name if interaction.guild else "",
-            is_submitter=False,
+            is_submitter=is_submitter,
         )
         all_changed.extend(changed)
     else:
@@ -102,6 +105,7 @@ async def SubmitOpponentArchetypeBatch(
             event,
             remaining_opponents,
             all_changed,
+            is_submitter,
         )
 
     if not changed:

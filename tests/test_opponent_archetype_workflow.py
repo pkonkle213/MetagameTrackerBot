@@ -82,6 +82,7 @@ class OpponentArchetypeWorkflowTests(unittest.IsolatedAsyncioTestCase):
                 event,
                 [OpponentArchetype(1, "Opponent", None)],
                 all_changed,
+                True,
             )
 
         self.assertIs(result, modal_interaction)
@@ -93,7 +94,7 @@ class OpponentArchetypeWorkflowTests(unittest.IsolatedAsyncioTestCase):
             "Submitter",
             456,
             "Example Server",
-            is_submitter=False,
+            is_submitter=True,
         )
         modal_interaction.followup.send.assert_not_awaited()
 
@@ -115,7 +116,9 @@ class OpponentArchetypeWorkflowTests(unittest.IsolatedAsyncioTestCase):
             selected_event,
             opponents,
             changed_output,
+            is_submitter,
         ):
+            self.assertTrue(is_submitter)
             changed_output.extend(changed)
             return final_interaction
 
@@ -142,6 +145,7 @@ class OpponentArchetypeWorkflowTests(unittest.IsolatedAsyncioTestCase):
                 "NotifyArchetypeSubmission",
                 new=AsyncMock(return_value=event),
             ) as notify,
+            patch.object(workflow, "isMTSubmitter", return_value=True) as is_submitter,
         ):
             await workflow.SubmitOpponentArchetypes(
                 bot, interaction, store, game, format
@@ -150,6 +154,7 @@ class OpponentArchetypeWorkflowTests(unittest.IsolatedAsyncioTestCase):
         notify.assert_awaited_once_with(
             bot, interaction, event, changed, store, ""
         )
+        is_submitter.assert_called_once_with(interaction.guild, interaction.user)
         interaction.followup.send.assert_not_awaited()
 
 
