@@ -33,6 +33,10 @@ STORE = Store(1234, "Example Store", "Example Store", 1, "Owner", "", True, 1, T
 
 def make_interaction():
     interaction = Mock()
+    interaction.user.id = 1234
+    interaction.user.name = "Submitter"
+    interaction.channel_id = 5678
+    interaction.guild_id = 9012
     interaction.response.defer = AsyncMock()
     interaction.followup.send = AsyncMock()
     return interaction
@@ -48,7 +52,7 @@ class SubmissionModalErrorTests(unittest.IsolatedAsyncioTestCase):
         )
         interaction = make_interaction()
 
-        async def convert_csv(_event, file_path, upload):
+        async def convert_csv(_event, file_path, upload, *, metadata):
             return DataConverted(
                 [upload],
                 None,
@@ -69,6 +73,17 @@ class SubmissionModalErrorTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(convert.await_count, 10)
         upload_paths = [call.args[1] for call in convert.await_args_list]
         self.assertEqual(len(set(upload_paths)), 10)
+        self.assertTrue(
+            all(
+                call.kwargs["metadata"]
+                == {
+                    "discord_user_id": "1234",
+                    "discord_channel_id": "5678",
+                    "discord_guild_id": "9012",
+                }
+                for call in convert.await_args_list
+            )
+        )
         self.assertEqual(modal.converted_data.pairings_data, uploads)
         self.assertEqual(modal.converted_data.staged_source_files, tuple(upload_paths))
         self.assertFalse(modal.conversion_failed)
@@ -129,10 +144,18 @@ class SubmissionModalErrorTests(unittest.IsolatedAsyncioTestCase):
             submit_data_modal,
             "ConvertAndUploadMessage",
             side_effect=KnownError("Unable to parse data. Please try again."),
-        ):
+        ) as convert:
             await modal.on_submit(interaction)
 
         self.assertTrue(modal.conversion_failed)
+        self.assertEqual(
+            convert.call_args.kwargs["metadata"],
+            {
+                "discord_user_id": "1234",
+                "discord_channel_id": "5678",
+                "discord_guild_id": "9012",
+            },
+        )
         interaction.followup.send.assert_awaited_once()
         self.assertIn(
             "Unable to parse data",
@@ -153,10 +176,18 @@ class SubmissionModalErrorTests(unittest.IsolatedAsyncioTestCase):
             "ConvertAndUploadMeleeTournament",
             new_callable=AsyncMock,
             side_effect=KnownError("No data found for this tournament."),
-        ):
+        ) as convert:
             await modal.on_submit(interaction)
 
         self.assertTrue(modal.conversion_failed)
+        self.assertEqual(
+            convert.await_args.kwargs["metadata"],
+            {
+                "discord_user_id": "1234",
+                "discord_channel_id": "5678",
+                "discord_guild_id": "9012",
+            },
+        )
         interaction.followup.send.assert_awaited_once()
         self.assertIn(
             "No data found for this tournament",

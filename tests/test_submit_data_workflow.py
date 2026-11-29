@@ -624,7 +624,9 @@ class UploadedSourceTrackingTests(unittest.IsolatedAsyncioTestCase):
                 make_event(), "/upload/source.csv", csv_file
             )
 
-        upload.assert_called_once_with(b"header\nvalue", "/upload/source.csv")
+        upload.assert_called_once_with(
+            b"header\nvalue", "/upload/source.csv", metadata=None
+        )
         self.assertEqual(result.staged_source_files, ("/upload/source.csv",))
 
     async def test_melee_conversion_records_uploaded_source(self):
@@ -652,7 +654,9 @@ class UploadedSourceTrackingTests(unittest.IsolatedAsyncioTestCase):
                 make_event(), "tournament", STORE, "/upload/source.json"
             )
 
-        upload.assert_called_once_with({"rounds": []}, "/upload/source.json")
+        upload.assert_called_once_with(
+            {"rounds": []}, "/upload/source.json", metadata=None
+        )
         self.assertEqual(result.staged_source_files, ("/upload/source.json",))
         self.assertEqual(result.custom_event_id, 321)
         self.assertEqual(result.event_name, "Updated Melee Event")

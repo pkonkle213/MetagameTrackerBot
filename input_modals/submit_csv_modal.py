@@ -2,7 +2,10 @@ from uuid import uuid4
 
 import discord
 from custom_errors import KnownError
-from services.convert_and_save_input import ConvertAndUploadCSV
+from services.convert_and_save_input import (
+    BuildDiscordSourceMetadata,
+    ConvertAndUploadCSV,
+)
 from services.submit_data_errors import EnsureConvertedResults, ReportSubmissionFailure
 from tuple_conversions import DataConverted, Event
 
@@ -29,9 +32,12 @@ class SubmitCSVDataModal(discord.ui.Modal, title="Submit Data"):
             converted_csvs: list[DataConverted] = []
             upload_batch_id = uuid4().hex
             base_path = self.file_path.rsplit(".", 1)[0]
+            metadata = BuildDiscordSourceMetadata(interaction)
             for index, csv in enumerate(self.csv_data.component.values, start=1):
                 upload_path = f"{base_path}_{upload_batch_id}_{index}.csv"
-                converted = await ConvertAndUploadCSV(self.event, upload_path, csv)
+                converted = await ConvertAndUploadCSV(
+                    self.event, upload_path, csv, metadata=metadata
+                )
                 converted_csvs.append(converted)
 
             standings_files = [

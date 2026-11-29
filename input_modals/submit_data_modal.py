@@ -1,6 +1,9 @@
 import discord
 
-from services.convert_and_save_input import ConvertAndUploadMessage
+from services.convert_and_save_input import (
+    BuildDiscordSourceMetadata,
+    ConvertAndUploadMessage,
+)
 from services.submit_data_errors import EnsureConvertedResults, ReportSubmissionFailure
 from tuple_conversions import DataConverted, Event
 
@@ -33,6 +36,7 @@ class SubmitManualDataModal(discord.ui.Modal, title="Submit Data"):
                 self.event,
                 self.file_path,
                 self.manual_data.component.value,
+                metadata=BuildDiscordSourceMetadata(interaction),
             )
             EnsureConvertedResults(self.converted_data)
         except Exception as error:

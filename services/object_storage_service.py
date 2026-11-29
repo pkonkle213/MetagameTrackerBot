@@ -1,8 +1,10 @@
 import os
 import json
+from collections.abc import Mapping
 from replit.object_storage import Client
 
 BUCKET_NAME = "NewEventData"
+ObjectMetadata = Mapping[str, str]
 
 
 def get_client() -> Client:
@@ -10,7 +12,21 @@ def get_client() -> Client:
     return Client()
 
 
-def upload_file(file_path: str, destination_name: str | None = None) -> str:
+def _get_upload_blob(
+    destination_name: str, metadata: ObjectMetadata | None = None
+):
+    """Get a GCS blob with optional App Storage custom metadata applied."""
+    blob = get_client()._Client__bucket().blob(destination_name)
+    if metadata is not None:
+        blob.metadata = dict(metadata)
+    return blob
+
+
+def upload_file(
+    file_path: str,
+    destination_name: str | None = None,
+    metadata: ObjectMetadata | None = None,
+) -> str:
     """
     Uploads a file to the NewEventData bucket.
     
@@ -21,17 +37,20 @@ def upload_file(file_path: str, destination_name: str | None = None) -> str:
     Returns:
         str: The path to the uploaded file in storage
     """
-    client = get_client()
-    
     if destination_name is None:
         destination_name = os.path.basename(file_path)
     
-    client.upload_from_filename(destination_name, file_path)
+    _get_upload_blob(destination_name, metadata).upload_from_filename(file_path)
     
     return f"/{BUCKET_NAME}/{destination_name}"
 
 
-def upload_bytes(data: bytes, destination_name: str, content_type: str = "application/octet-stream") -> str:
+def upload_bytes(
+    data: bytes,
+    destination_name: str,
+    content_type: str = "application/octet-stream",
+    metadata: ObjectMetadata | None = None,
+) -> str:
     """
     Uploads bytes data to the NewEventData bucket.
     
@@ -43,13 +62,19 @@ def upload_bytes(data: bytes, destination_name: str, content_type: str = "applic
     Returns:
         str: The path to the uploaded file in storage
     """
-    client = get_client()
-    client.upload_from_bytes(destination_name, data)
+    _get_upload_blob(destination_name, metadata).upload_from_string(
+        data, content_type=content_type
+    )
     
     return f"/{BUCKET_NAME}/{destination_name}"
 
 
-def upload_string(content: str, destination_name: str, content_type: str = "text/plain") -> str:
+def upload_string(
+    content: str,
+    destination_name: str,
+    content_type: str = "text/plain",
+    metadata: ObjectMetadata | None = None,
+) -> str:
     """
     Uploads string content to the NewEventData bucket.
     
@@ -61,13 +86,18 @@ def upload_string(content: str, destination_name: str, content_type: str = "text
     Returns:
         str: The path to the uploaded file in storage
     """
-    client = get_client()
-    client.upload_from_text(destination_name, content)
+    _get_upload_blob(destination_name, metadata).upload_from_string(
+        content, content_type=content_type
+    )
     
     return f"/{BUCKET_NAME}/{destination_name}"
 
 
-def upload_json(data: dict | list, destination_name: str) -> str:
+def upload_json(
+    data: dict | list,
+    destination_name: str,
+    metadata: ObjectMetadata | None = None,
+) -> str:
     """
     Uploads a JSON object to the NewEventData bucket.
     
@@ -78,9 +108,10 @@ def upload_json(data: dict | list, destination_name: str) -> str:
     Returns:
         str: The path to the uploaded file in storage
     """
-    client = get_client()
     json_content = json.dumps(data, indent=2)
-    client.upload_from_text(destination_name, json_content)
+    _get_upload_blob(destination_name, metadata).upload_from_string(
+        json_content, content_type="application/json"
+    )
     
     return f"/{BUCKET_NAME}/{destination_name}"
 

@@ -1,6 +1,9 @@
 import discord
 
-from services.convert_and_save_input import ConvertAndUploadMeleeTournament
+from services.convert_and_save_input import (
+    BuildDiscordSourceMetadata,
+    ConvertAndUploadMeleeTournament,
+)
 from services.submit_data_errors import EnsureConvertedResults, ReportSubmissionFailure
 from tuple_conversions import DataConverted, Event, Store
 
@@ -32,7 +35,11 @@ class SubmitMeleeDataModal(discord.ui.Modal, title="Submit Data"):
         await interaction.response.defer(ephemeral=True)
         try:
             self.converted_data = await ConvertAndUploadMeleeTournament(
-                self.event, self.melee_data.component.value, self.store, self.file_path
+                self.event,
+                self.melee_data.component.value,
+                self.store,
+                self.file_path,
+                metadata=BuildDiscordSourceMetadata(interaction),
             )
             EnsureConvertedResults(self.converted_data)
         except Exception as error:

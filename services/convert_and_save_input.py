@@ -1,12 +1,17 @@
 from api_calls.melee_tournaments import GetMeleeTournamentData
 from incoming_message_conversions.melee import MeleeJsonPairings
-from discord import Attachment
+from discord import Attachment, Interaction
 from services.date_functions import GetToday
 from tuple_conversions import Store, Format, Game, Event, DataConverted
 from data_translation import ConvertCSVToData, ConvertMessageToData
 from datetime import datetime
 from custom_errors import KnownError
-from services.object_storage_service import upload_bytes, upload_json, upload_string
+from services.object_storage_service import (
+    ObjectMetadata,
+    upload_bytes,
+    upload_json,
+    upload_string,
+)
 import pandas as pd
 import pytz
 import io
@@ -37,8 +42,22 @@ def BuildFilePath(
     return save_path
 
 
+def BuildDiscordSourceMetadata(interaction: Interaction) -> dict[str, str]:
+    if interaction.guild_id is None or interaction.channel_id is None:
+        raise KnownError("Source uploads must come from a Discord server channel.")
+    return {
+        "discord_user_id": str(interaction.user.id),
+        "discord_channel_id": str(interaction.channel_id),
+        "discord_guild_id": str(interaction.guild_id),
+    }
+
+
 async def ConvertAndUploadMeleeTournament(
-    event, melee_tournament_id: str, store: Store, file_path: str
+    event,
+    melee_tournament_id: str,
+    store: Store,
+    file_path: str,
+    metadata: ObjectMetadata | None = None,
 ) -> DataConverted:
     """Fetch and convert Melee pairings and, when available, event details."""
     tournament_data = await GetMeleeTournamentData(melee_tournament_id, store)
@@ -68,7 +87,7 @@ async def ConvertAndUploadMeleeTournament(
 
     staged_source_files = ()
     try:
-        upload_json(json_data, file_path)
+        upload_json(json_data, file_path, metadata=metadata)
     except Exception as e:
         print("Tried to save JSON data to App Storage and failed.")
     else:
@@ -88,7 +107,10 @@ async def ConvertAndUploadMeleeTournament(
 
 
 async def ConvertAndUploadCSV(
-    event: Event, file_path: str, csv_file: Attachment
+    event: Event,
+    file_path: str,
+    csv_file: Attachment,
+    metadata: ObjectMetadata | None = None,
 ) -> DataConverted:
     """Takes in a CSV file and converts it to a list of Pairing or Standing objects"""
     csv_data = await csv_file.read()
@@ -111,7 +133,7 @@ async def ConvertAndUploadCSV(
 
     staged_source_files = ()
     try:
-        upload_bytes(csv_data, file_path)
+        upload_bytes(csv_data, file_path, metadata=metadata)
     except Exception as e:
         print("Tried to save CSV data to App Storage and failed.")
     else:
@@ -132,7 +154,8 @@ async def ConvertAndUploadCSV(
 def ConvertAndUploadMessage(
   event: Event,
   save_path: str,
-  data: str
+  data: str,
+  metadata: ObjectMetadata | None = None,
 ) -> DataConverted:
     match event.event_type_id:
         case 1:
@@ -155,7 +178,7 @@ def ConvertAndUploadMessage(
 
     staged_source_files = ()
     try:
-        upload_string(submission, save_path)
+        upload_string(submission, save_path, metadata=metadata)
     except Exception as e:
         print("Tried to save message data to App Storage and failed.")
     else:
