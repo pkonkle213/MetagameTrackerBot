@@ -1,5 +1,5 @@
 from services.submit_archetype_service import OneEventDetails
-from discord import Interaction, User, app_commands
+from discord import Interaction, Member, User, app_commands
 from discord.ext import commands
 from services.event_services import EventForData
 from checks import IsStore, isMTSubmitter, HasRequiredRoles
@@ -99,8 +99,13 @@ class SubmitDataAndArchetypes(commands.GroupCog, name="submit"):
         ):
             raise KnownError("A format must be mapped to this channel")
 
-        user_id = interaction.user.id
-        is_submitter = isMTSubmitter(interaction.guild, interaction.user)
+        guild = interaction.guild
+        member = interaction.user
+        if guild is None or not isinstance(member, Member):
+            raise KnownError("This command must be used in a server.")
+
+        user_id = member.id
+        is_submitter = isMTSubmitter(guild, member)
 
         player = await GetArchetypeModalDetails(user_id, objects.game, objects.format)
 
