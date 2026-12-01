@@ -148,7 +148,6 @@ async def GetHubPlayerStanding(league: League, user_id: int) -> PlayerStanding:
           )
         SELECT
           fl.rank,
-          fl.player_name,
           fl.points,
           fl.win_percent
         FROM
