@@ -411,7 +411,7 @@ function Home() {
                           outerRadius="91%"
                           innerRadius="49%"
                           startAngle={90}
-                          endAngle={-270}
+                          endAngle={450}
                           paddingAngle={1.4}
                           stroke="none"
                           isAnimationActive={false}
