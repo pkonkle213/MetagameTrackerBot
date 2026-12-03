@@ -1,1 +1,2 @@
 - [Python dependencies in the workspace](python-dependencies.md) — use the locked project sync, not installs into Nix's immutable interpreter.
+- [Orval package compatibility](orval-package-compat.md) — keep Orval code generation off the blocked cross-spawn 7 dependency path.

@@ -75,8 +75,8 @@ onlyBuiltDependencies:
   - unrs-resolver
 
 overrides:
-  # Keep execa on the patched CommonJS release it expects; cross-spawn 8 is ESM-only.
-  "execa>cross-spawn": "7.0.6"
+  # Orval's latest release still allows execa 9, whose cross-spawn 7 package is blocked by the registry.
+  "orval>execa": "10.2.1"
   "proxy-addr@^2": "^2.0.8"
   "source-map-js@^1": "^1.2.2"
   "fast-uri@^3": "^3.1.9"
