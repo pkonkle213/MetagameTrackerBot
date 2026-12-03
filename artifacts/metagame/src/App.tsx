@@ -48,7 +48,7 @@ const queryClient = new QueryClient({
   },
 });
 
-const PALETTE = ['#187d70', '#d47a43', '#417b9b', '#bf5969', '#b29a3d', '#71669a', '#4f8260'];
+const OTHER_THRESHOLD_PERCENT = 2;
 const REFRESH_OPTIONS = [
   { label: '5 minutes', ms: 5 * 60 * 1000 },
   { label: '15 minutes', ms: 15 * 60 * 1000 },
@@ -58,6 +58,11 @@ const REFRESH_OPTIONS = [
 
 function percent(value: number) {
   return `${Number(value).toFixed(1)}%`;
+}
+
+function archetypeColor(index: number) {
+  const hue = (index * 137.508) % 360;
+  return `hsl(${hue.toFixed(1)} 50% 42%)`;
 }
 
 function readableDateRange(startDate: string, endDate: string) {
@@ -166,25 +171,26 @@ function Home() {
     [data?.results],
   );
   const chartRows = useMemo(() => {
-    if (allRows.length <= 6) {
-      return allRows.map((row, index) => ({ ...row, name: row.archetypePlayed, color: PALETTE[index % PALETTE.length] }));
-    }
-    const leaders = allRows.slice(0, 5).map((row, index) => ({
-      ...row,
-      name: row.archetypePlayed,
-      color: PALETTE[index % PALETTE.length],
-    }));
-    const otherRows = allRows.slice(5);
+    const featuredRows = allRows
+      .filter((row) => row.metagamePercent > OTHER_THRESHOLD_PERCENT)
+      .map((row, index) => ({
+        ...row,
+        name: row.archetypePlayed,
+        color: archetypeColor(index),
+      }));
+    const otherRows = allRows.filter((row) => row.metagamePercent <= OTHER_THRESHOLD_PERCENT);
+    if (otherRows.length === 0) return featuredRows;
+
     const otherShare = otherRows.reduce((sum, row) => sum + row.metagamePercent, 0);
     const weightedWins = otherRows.reduce((sum, row) => sum + row.metagamePercent * row.winPercent, 0);
     return [
-      ...leaders,
+      ...featuredRows,
       {
-        archetypePlayed: `${otherRows.length} archetypes`,
+        archetypePlayed: 'Other',
         name: 'Other',
         metagamePercent: otherShare,
         winPercent: otherShare ? weightedWins / otherShare : 0,
-        color: PALETTE[5],
+        color: archetypeColor(featuredRows.length),
       },
     ];
   }, [allRows]);
@@ -462,7 +468,7 @@ function Home() {
                       <tr key={`${row.archetypePlayed}-${index}`} className="border-t border-border/70 transition-colors hover:bg-muted/50" data-testid={`row-archetype-${index}`}>
                         <td className="px-5 py-3.5 sm:px-7">
                           <div className="flex items-center gap-3">
-                            <span className="h-3 w-3 shrink-0 rounded-[4px]" style={{ backgroundColor: PALETTE[index % PALETTE.length] }} />
+                             <span className="h-3 w-3 shrink-0 rounded-[4px]" style={{ backgroundColor: archetypeColor(index) }} />
                             <span className="text-sm font-bold">{row.archetypePlayed}</span>
                           </div>
                         </td>
@@ -480,7 +486,7 @@ function Home() {
             </section>
             <footer className="mt-6 flex flex-col justify-between gap-2 px-1 text-[11px] text-muted-foreground sm:flex-row sm:items-center">
               <span>Recent overall metagame · {currentGame?.gameName} / {currentFormat?.formatName}</span>
-              <span>Chart groups smaller archetypes into Other; the full field remains listed above.</span>
+              <span>Chart shows archetypes above 2%; the rest are grouped into Other.</span>
             </footer>
           </>
         )}

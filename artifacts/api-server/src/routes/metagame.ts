@@ -187,10 +187,10 @@ router.get("/metagame", async (req, res) => {
         )
         SELECT
           archetype_played AS "archetypePlayed",
-          ROUND(metagame_percent, 2)::double precision AS "metagamePercent",
+          metagame_percent::double precision AS "metagamePercent",
           ROUND(win_percent, 2)::double precision AS "winPercent"
         FROM grouped
-        WHERE metagame_percent >= 2 AND win_percent IS NOT NULL
+        WHERE win_percent IS NOT NULL
         ORDER BY metagame_percent DESC, win_percent DESC
       `,
       [gameId, formatId, startDate, endDate],
