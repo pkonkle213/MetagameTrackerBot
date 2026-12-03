@@ -10,6 +10,8 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: metagame
+    description: Read-only game, format, and metagame data
 paths:
   /healthz:
     get:
@@ -24,6 +26,84 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /games:
+    get:
+      operationId: listGames
+      tags: [metagame]
+      summary: List available games
+      responses:
+        "200":
+          description: Available games
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Game"
+  /games/{gameId}/formats:
+    get:
+      operationId: listFormatsByGame
+      tags: [metagame]
+      summary: List formats for a game
+      parameters:
+        - name: gameId
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: Formats for the selected game
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Format"
+        "400":
+          description: Invalid game id
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /metagame:
+    get:
+      operationId: getMetagame
+      tags: [metagame]
+      summary: Get the recent overall metagame for a game and format
+      parameters:
+        - name: gameId
+          in: query
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+        - name: formatId
+          in: query
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: Metagame results and the date range used
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MetagameResponse"
+        "400":
+          description: Invalid game or format id
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: Game or format not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
 components:
   schemas:
     HealthStatus:
@@ -33,4 +113,65 @@ components:
           type: string
       required:
         - status
+    ApiError:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
+    Game:
+      type: object
+      properties:
+        id:
+          type: integer
+        gameName:
+          type: string
+      required:
+        - id
+        - gameName
+    Format:
+      type: object
+      properties:
+        id:
+          type: integer
+        formatName:
+          type: string
+        lastBanUpdate:
+          type: [string, "null"]
+          format: date
+      required:
+        - id
+        - formatName
+        - lastBanUpdate
+    MetagameResult:
+      type: object
+      properties:
+        archetypePlayed:
+          type: string
+        metagamePercent:
+          type: number
+        winPercent:
+          type: number
+      required:
+        - archetypePlayed
+        - metagamePercent
+        - winPercent
+    MetagameResponse:
+      type: object
+      properties:
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/MetagameResult"
+      required:
+        - startDate
+        - endDate
+        - results
 

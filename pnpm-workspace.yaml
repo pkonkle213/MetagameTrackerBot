@@ -75,8 +75,8 @@ onlyBuiltDependencies:
   - unrs-resolver
 
 overrides:
-  # execa 9 uses the blocked 7.x release; execa's spawn API is compatible with the current cross-spawn release.
-  "execa>cross-spawn": "8.0.0"
+  # Keep execa on the patched CommonJS release it expects; cross-spawn 8 is ESM-only.
+  "execa>cross-spawn": "7.0.6"
   "proxy-addr@^2": "^2.0.8"
   "source-map-js@^1": "^1.2.2"
   "fast-uri@^3": "^3.1.9"
