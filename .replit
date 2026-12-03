@@ -1,5 +1,5 @@
 entrypoint = "main.py"
-modules = ["python3", "python-3.12", "postgresql-16"]
+modules = ["nodejs-24", "python3", "python-3.12", "postgresql-16"]
 
 [nix]
 channel = "stable-24_05"
@@ -8,16 +8,13 @@ packages = ["cacert", "cairo", "cargo", "ffmpeg-full", "freetype", "ghostscript"
 [unitTest]
 language = "python3"
 
-[gitHubImport]
-requiredFiles = [".replit", "replit.nix"]
-
 [deployment]
-run = ["python3", "main.py"]
-deploymentTarget = "vm"
-ignorePorts = false
+router = "application"
+deploymentTarget = "autoscale"
 
-[agent]
-expertMode = true
+[deployment.postBuild]
+args = ["pnpm", "store", "prune"]
+env = { "CI" = "true" }
 
 [workflows]
 runButton = "Project"
@@ -42,12 +39,16 @@ args = "python main.py"
 [workflows.workflow.metadata]
 outputType = "console"
 
-[objectStorage]
-defaultBucketID = "replit-objstore-7f38bbe0-52e1-4e3b-aba8-51bfb65b8dde"
+[agent]
+stack = "PNPM_WORKSPACE"
+expertMode = true
 
 [postMerge]
 path = "scripts/post-merge.sh"
 timeoutMs = 60000
+
+[objectStorage]
+defaultBucketID = "replit-objstore-7f38bbe0-52e1-4e3b-aba8-51bfb65b8dde"
 
 [[ports]]
 localPort = 5000

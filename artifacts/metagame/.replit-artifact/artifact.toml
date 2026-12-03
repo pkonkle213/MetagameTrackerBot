@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "Metagame"
+description = "A standalone web app for the project's metagame experience. The page and data endpoints will be added in the next task."
+version = "1.0.0"
+id = "artifacts/metagame"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 18626
+
+[services.development]
+run = "pnpm --filter @workspace/metagame run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/metagame", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/metagame/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "18626"
+BASE_PATH = "/"
