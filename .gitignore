@@ -1,21 +1,18 @@
 # See https://docs.github.com/en/get-started/getting-started-with-git/ignoring-files for more about ignoring files.
 
-# compiled output
+# generated output
 dist
 tmp
-out-tsc
-*.tsbuildinfo
-.expo
-.expo-shared
-.next
-.turbo
-.svelte-kit
-.nuxt
-.output
-.vercel
+coverage
 
-# dependencies
+# dependencies and Python environments
 node_modules
+.venv/
+.pythonlibs/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.env
 
 # IDEs and editors
 /.idea
@@ -47,17 +44,6 @@ testem.log
 .DS_Store
 Thumbs.db
 
-.cursor/rules/nx-rules.mdc
-.github/instructions/nx.instructions.md
-
 # Replit
 .cache/
 .local/
-
-# Python bot
-__pycache__/
-*.py[cod]
-.venv/
-.pythonlibs/
-.pytest_cache/
-.env

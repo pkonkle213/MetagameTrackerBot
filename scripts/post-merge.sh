@@ -3,6 +3,4 @@ set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
-pnpm install --frozen-lockfile
-
 uv sync --locked --no-install-project
