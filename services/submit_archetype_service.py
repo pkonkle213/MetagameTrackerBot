@@ -163,11 +163,10 @@ async def NotifyArchetypeSubmission(
     if public_output:
         await MessageChannel(bot, public_output, event.discord_id, mapped_channel)
 
-    # TODO: This is broken and needs fixed (broke it by updating the table builder)
     if full_event:
         await MessageChannel(bot, full_event, interaction.guild_id, mapped_channel)
         await MessageHubs(
-            bot, store, event, f"```{event.event_name} - " + full_event[3:]
+            bot, store, event, full_event
         )
     return event
 
@@ -207,8 +206,6 @@ async def CheckEventPercentage(
     percent_reported = await GetEventReportedPercentage(event.id)
     target_update = min(4, int(percent_reported * 4))
     updates_counted = max(0, target_update - event.last_update)
-    print("target:", target_update)
-    print("counted:", updates_counted)
 
     if updates_counted:
         for _ in range(updates_counted):
