@@ -10,7 +10,8 @@ language = "python3"
 
 [deployment]
 router = "application"
-deploymentTarget = "autoscale"
+deploymentTarget = "vm"
+run = ["python", "main.py"]
 
 [workflows]
 runButton = "Project"
