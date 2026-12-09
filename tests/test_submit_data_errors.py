@@ -5,8 +5,9 @@ from unittest.mock import AsyncMock, Mock, patch
 
 from custom_errors import KnownError
 from input_modals import submit_csv_modal, submit_data_modal, submit_melee_modal
+from services.submit_data_errors import EnsureConvertedResults
 from services import submit_data_workflow as workflow
-from tuple_conversions import DataConverted, Event, Store
+from tuple_conversions import DataConverted, Event, Pairing, Store
 
 
 def make_event() -> Event:
@@ -51,10 +52,22 @@ class SubmissionModalErrorTests(unittest.IsolatedAsyncioTestCase):
             component=SimpleNamespace(values=uploads, max_values=10)
         )
         interaction = make_interaction()
+        conversion_index = 0
+        pairings = []
 
         async def convert_csv(_event, file_path, upload, *, metadata):
+            nonlocal conversion_index
+            conversion_index += 1
+            pairing = Pairing(
+                conversion_index,
+                f"Player {conversion_index}",
+                2,
+                0,
+                "Bye",
+            )
+            pairings.append(pairing)
             return DataConverted(
-                [upload],
+                [pairing],
                 None,
                 None,
                 None,
@@ -84,7 +97,7 @@ class SubmissionModalErrorTests(unittest.IsolatedAsyncioTestCase):
                 for call in convert.await_args_list
             )
         )
-        self.assertEqual(modal.converted_data.pairings_data, uploads)
+        self.assertEqual(modal.converted_data.pairings_data, pairings)
         self.assertEqual(modal.converted_data.staged_source_files, tuple(upload_paths))
         self.assertFalse(modal.conversion_failed)
 
@@ -248,6 +261,49 @@ class SubmissionModalErrorTests(unittest.IsolatedAsyncioTestCase):
 
         build_review.assert_not_called()
         save.assert_not_awaited()
+
+
+class PairingValidationTests(unittest.TestCase):
+    def test_rejects_player_paired_against_same_name(self):
+        data = DataConverted(
+            [Pairing(1, "Player One", 0, 0, " player   one ")],
+            None,
+            None,
+            None,
+            None,
+        )
+
+        with self.assertRaisesRegex(KnownError, "paired against themselves"):
+            EnsureConvertedResults(data)
+
+    def test_rejects_player_appearing_twice_in_same_round(self):
+        data = DataConverted(
+            [
+                Pairing(2, "Player One", 2, 0, "Player Two"),
+                Pairing(2, "PLAYER ONE", 2, 0, "Player Three"),
+            ],
+            None,
+            None,
+            None,
+            None,
+        )
+
+        with self.assertRaisesRegex(KnownError, "appears more than once"):
+            EnsureConvertedResults(data)
+
+    def test_allows_same_player_in_another_round_and_bye_rows(self):
+        data = DataConverted(
+            [
+                Pairing(1, "Player One", 2, 0, "Bye"),
+                Pairing(2, "Player One", 1, 1, "Player Two"),
+            ],
+            None,
+            None,
+            None,
+            None,
+        )
+
+        EnsureConvertedResults(data)
 
 
 if __name__ == "__main__":
