@@ -78,6 +78,7 @@ async def SubmitOpponentArchetypeBatch(
             interaction.guild_id,
             interaction.guild.name if interaction.guild else "",
             is_submitter=is_submitter,
+            submitted_as_opponent=True,
         )
         all_changed.extend(changed)
     else:

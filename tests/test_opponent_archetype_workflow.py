@@ -95,6 +95,7 @@ class OpponentArchetypeWorkflowTests(unittest.IsolatedAsyncioTestCase):
             456,
             "Example Server",
             is_submitter=True,
+            submitted_as_opponent=True,
         )
         modal_interaction.followup.send.assert_not_awaited()
 
