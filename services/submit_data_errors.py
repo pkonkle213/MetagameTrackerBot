@@ -4,7 +4,7 @@ import pandas as pd
 from discord import Interaction
 
 from custom_errors import KnownError
-from tuple_conversions import DataConverted
+from tuple_conversions import DataConverted, Pairing
 
 logger = logging.getLogger(__name__)
 
@@ -14,6 +14,48 @@ def EnsureConvertedResults(data: DataConverted) -> None:
         raise KnownError(
             "No usable event results were found in the submitted data. "
             "Check the input and try again."
+        )
+    if data.pairings_data:
+        EnsureValidPairings(data.pairings_data)
+
+
+def EnsureValidPairings(pairings: list[Pairing]) -> None:
+    """Reject self-pairings and players listed more than once in a round."""
+    players_by_round: dict[int, set[str]] = {}
+    violations: list[str] = []
+
+    for pairing in pairings:
+        player1 = " ".join(pairing.player1_name.split()).casefold()
+        player2 = " ".join(pairing.player2_name.split()).casefold()
+
+        if player1 and player1 == player2 and player1 != "bye":
+            violations.append(
+                f"Round {pairing.round_number}: "
+                f"{pairing.player1_name} is paired against themselves."
+            )
+            continue
+
+        seen_players = players_by_round.setdefault(pairing.round_number, set())
+        for player_name, normalized_name in (
+            (pairing.player1_name, player1),
+            (pairing.player2_name, player2),
+        ):
+            if not normalized_name or normalized_name == "bye":
+                continue
+            if normalized_name in seen_players:
+                violations.append(
+                    f"Round {pairing.round_number}: {player_name} appears more "
+                    "than once."
+                )
+            else:
+                seen_players.add(normalized_name)
+
+    if violations:
+        raise KnownError(
+            "Invalid pairings. Each player can appear only once per round and "
+            "cannot be paired against themselves: "
+            + " ".join(violations)
+            + " Correct the data and submit it again."
         )
 
 

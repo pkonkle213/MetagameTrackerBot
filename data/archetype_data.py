@@ -37,6 +37,7 @@ async def BulkAddArchetypes(
     user_discord_id: int,
     user_discord_name: str,
     is_submitter: bool = True,
+    submitted_as_opponent: bool = False,
 ) -> int:
     data_to_insert = [
         (
@@ -48,6 +49,7 @@ async def BulkAddArchetypes(
             user_discord_id,
             user_discord_name,
             is_submitter,
+            submitted_as_opponent,
         )
         for archetype in archetypes
     ]
@@ -67,7 +69,8 @@ async def BulkAddArchetypes(
         reported,
         submitter_discord_id,
         submitter_discord_name,
-        is_submitter)
+        is_submitter,
+        submitted_as_opponent)
         VALUES
         (%s,
         %s,
@@ -76,6 +79,7 @@ async def BulkAddArchetypes(
         %s,
         %s,
         FALSE,
+        %s,
         %s,
         %s,
         %s)

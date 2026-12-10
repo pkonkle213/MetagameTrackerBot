@@ -68,10 +68,12 @@ class BulkAddArchetypesTests(unittest.IsolatedAsyncioTestCase):
                 user_discord_id=456,
                 user_discord_name="Example Server",
                 is_submitter=True,
+                submitted_as_opponent=True,
             )
 
         self.assertEqual(inserted, 1)
-        self.assertEqual(connection.fake_cursor.command.count("%s"), 8)
+        self.assertEqual(connection.fake_cursor.command.count("%s"), 9)
+        self.assertIn("submitted_as_opponent", connection.fake_cursor.command)
         self.assertNotIn("via mass update", connection.fake_cursor.command)
         self.assertEqual(
             connection.fake_cursor.parameters,
@@ -84,6 +86,7 @@ class BulkAddArchetypesTests(unittest.IsolatedAsyncioTestCase):
                     "Submitter",
                     456,
                     "Example Server",
+                    True,
                     True,
                 )
             ],
