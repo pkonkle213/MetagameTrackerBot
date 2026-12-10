@@ -12,6 +12,7 @@ language = "python3"
 router = "application"
 deploymentTarget = "vm"
 run = ["python", "main.py"]
+ignorePorts = false
 
 [workflows]
 runButton = "Project"
