@@ -140,6 +140,7 @@ async def SubmitArchetypeBatch(
             interaction.user.name,
             interaction.guild_id,
             interaction.guild.name if interaction.guild else "",
+            submitted_as_opponent=True,
         )
         submitted_archetypes.extend(modal.new_archetypes)
 

@@ -103,6 +103,15 @@ class MassArchetypeWorkflowTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertIs(returned_interaction, confirmation_instances[1].interaction)
         self.assertEqual(save.await_count, 1)
+        save.assert_awaited_once_with(
+            event,
+            [PlayerArchetype("Player 5", "Deck")],
+            1,
+            "submitter",
+            2,
+            "test guild",
+            submitted_as_opponent=True,
+        )
         self.assertEqual(
             submitted_archetypes, [PlayerArchetype("Player 5", "Deck")]
         )
