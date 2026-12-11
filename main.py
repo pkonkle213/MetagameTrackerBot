@@ -2,6 +2,7 @@ from datetime import UTC, time
 from datetime import datetime as dt
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from discord import (
     Guild,
@@ -11,7 +12,6 @@ from discord import (
     app_commands,
 )
 from discord.ext import commands, tasks
-from pytz import timezone
 
 import timedposts.automated_paid_users as apu
 from checks import isMTStore, isMTSubmitter
@@ -98,7 +98,7 @@ async def on_app_command_completion(
 
 BASE_DIR = Path(__file__).parent
 CMDS_DIR = BASE_DIR / "commands"
-TIME_ZONE = timezone("US/Eastern")
+TIME_ZONE = ZoneInfo("America/New_York")
 
 
 @bot.event

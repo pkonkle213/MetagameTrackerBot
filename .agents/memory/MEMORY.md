@@ -1,1 +1,2 @@
 - [Python dependencies in the workspace](python-dependencies.md) — use locked project sync and verify runtime imports separately from editor diagnostics.
+- [Discord task time zones](discord-task-timezones.md) — use `zoneinfo.ZoneInfo` for scheduled Discord task times; do not attach a `pytz` zone directly to `datetime.time`.

@@ -102,4 +102,6 @@ async def GetUserName(userId: int) -> str:
         criteria = [userId]
         await cur.execute(command, criteria)
         row = await cur.fetchone()
-        return row[0] if row else ""
+        if not row:
+            raise KnownError("This person has not claimed any data")
+        return row[0]

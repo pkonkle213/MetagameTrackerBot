@@ -15,63 +15,32 @@ from tuple_conversions import (
     LastArchetype,
     TopDeck,
     InteractionObjects,
+    Hub,
 )
 
 
 async def GetUserData(objects: InteractionObjects, member: Member) -> UserData:
     """Gets the player name, win percent, last played, and top decks for a user"""
-    if not objects.store or not objects.game or not objects.format:
-        raise KnownError("Unable to get store, game, or format")
 
-    player_name = await GetPlayerName(member.id)
+    if not objects.store or not objects.hub:
+        raise KnownError("Unable to find a matching store or hub")
 
-    win_percent = await GetWinPercent(
-        member.id, objects.store, objects.game, objects.format
+    if objects.store:
+        discord_id = objects.store.discord_id
+    if objects.hub:
+        discord_id = objects.hub.discord_id
+    player_name = await GetUserName(member.id)
+    player_name = player_name.title()
+
+    win_percent = await GetWinPercentage(
+        member.id, discord_id, objects.game, objects.format
     )
 
-    attendance_rate = await GetAttendanceRate(
-        member.id, objects.store, objects.game, objects.format
-    )
+    attendance_rate = await GetAttendanceRate(member.id, discord_id, objects.game, objects.format)
 
-    last_played = await GetLastPlayed(
-        member.id, objects.store, objects.game, objects.format
-    )
+    last_played = await GetLastArchetype(member.id, discord_id, objects.game, objects.format)
 
-    top_decks = await GetTopDecks(
-        member.id, objects.store, objects.game, objects.format
-    )
+    top_decks = await GetMostPlayed(member.id, discord_id, objects.game, objects.format)
 
     data = UserData(player_name, win_percent, attendance_rate, last_played, top_decks)
     return data
-
-
-async def GetPlayerName(member_id: int) -> str:
-    """Gets the player name for the user in this discord"""
-    player_name = await GetUserName(member_id)
-    if player_name is None:
-        raise KnownError("This person has not claimed any data")
-    return player_name.title()
-
-
-async def GetWinPercent(
-    member_id: int, store: Store, game: Game, format: Format
-) -> float:
-    win_percent = await GetWinPercentage(member_id, store, game, format)
-
-    return win_percent
-
-
-async def GetLastPlayed(
-    member_id: int, store: Store, game: Game, format: Format
-) -> LastArchetype:
-    last_played = await GetLastArchetype(member_id, store, game, format)
-    return last_played
-
-
-async def GetTopDecks(
-    member_id: int, store: Store, game: Game, format: Format
-) -> list[TopDeck]:
-    most_played = await GetMostPlayed(member_id, store, game, format)
-    if most_played is None:
-        raise KnownError("This person has not played any games in this format")
-    return most_played
