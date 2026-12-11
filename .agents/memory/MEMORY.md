@@ -1,1 +1,1 @@
-- [Python dependencies in the workspace](python-dependencies.md) — use the locked project sync, not installs into Nix's immutable interpreter.
+- [Python dependencies in the workspace](python-dependencies.md) — use locked project sync and verify runtime imports separately from editor diagnostics.

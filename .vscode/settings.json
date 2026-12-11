@@ -1,0 +1,6 @@
+{
+  "python.defaultInterpreterPath": "${workspaceFolder}/.pythonlibs/bin/python",
+  "python.analysis.extraPaths": [
+    "${workspaceFolder}/.pythonlibs/lib/python3.12/site-packages"
+  ]
+}
