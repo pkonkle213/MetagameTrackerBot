@@ -12,10 +12,10 @@ async def GetLeague(league_id: int) -> League:
         conn.cursor(row_factory=class_row(League)) as cur,
     ):
         command = """
-        SELECT *
-        FROM leagues_view
-        WHERE id = %s
-        """
+                SELECT *
+                FROM leagues_view
+                WHERE id = %s
+                """
 
         await cur.execute(command, [league_id])
         row = await cur.fetchone()
@@ -32,15 +32,15 @@ async def GetActiveLeagues(
         conn.cursor(row_factory=class_row(League)) as cur,
     ):
         command = """
-        SELECT *
-        FROM leagues
-        WHERE discord_id = %s
-        AND game_id = %s
-        AND format_id = %s
-        AND start_date <= CURRENT_DATE
-        AND end_date >= CURRENT_DATE
-        ORDER BY end_date DESC, start_date DESC
-        """
+                SELECT *
+                FROM leagues
+                WHERE discord_id = %s
+                AND game_id = %s
+                AND format_id = %s
+                AND start_date <= CURRENT_DATE
+                AND end_date >= CURRENT_DATE
+                ORDER BY end_date DESC, start_date DESC
+                """
 
         await cur.execute(command, [discord_id, game_id, format_id])
         rows = await cur.fetchall()
@@ -54,105 +54,105 @@ async def GetHubPlayerStanding(league: League, user_id: int) -> PlayerStanding:
     ):
         command = f"""
         WITH
-          all_events AS (
-            SELECT
-              date_trunc('week', event_date) AS week_start,
-              INITCAP(fs.player_name) AS player_name,
-              3 * wins + draws AS event_points,
-              wins,
-              losses,
-              draws
-            FROM
-              leagues l
-              INNER JOIN hub_league_stores hls ON hls.league_id = l.id
-              INNER JOIN events e ON e.discord_id = hls.store_discord_id
-              AND e.event_date >= l.start_date
-              AND e.event_date <= l.end_date
-              AND e.format_id = l.format_id
-              INNER JOIN full_standings fs ON fs.event_id = e.id
-            WHERE
-              l.id = {league.id}
-            ORDER BY
-              week_start,
-              player_name
-          ),
-          weekly_scores AS (
-            SELECT
-              week_start,
-              player_name,
-              LEAST(9, max(event_points)) AS week_points,
-              sum(wins) AS wins,
-              sum(losses) AS losses,
-              sum(draws) AS draws
-            FROM
-              all_events
-            GROUP BY
-              week_start,
-              player_name
-          ),
-          top_ten AS (
-            SELECT
-              player_name,
-              week_points,
-              wins,
-              losses,
-              draws,
-              ROW_NUMBER() OVER (
-                PARTITION BY
-                  player_name
+            all_events AS (
+                SELECT
+                    date_trunc('week', event_date) AS week_start,
+                    INITCAP(fs.player_name) AS player_name,
+                    3 * wins + draws AS event_points,
+                    wins,
+                    losses,
+                    draws
+                FROM
+                    leagues l
+                    INNER JOIN hub_league_stores hls ON hls.league_id = l.id
+                    INNER JOIN events e ON e.discord_id = hls.store_discord_id
+                    AND e.event_date >= l.start_date
+                    AND e.event_date <= l.end_date
+                    AND e.format_id = l.format_id
+                    INNER JOIN full_standings fs ON fs.event_id = e.id
+                WHERE
+                    l.id = {league.id}
                 ORDER BY
-                  week_points DESC
-              ) AS rank
-            FROM
-              weekly_scores
-          ),
-          grouped AS (
-            SELECT
-              player_name,
-              sum(week_points) AS total_points,
-              100.0 * sum(wins) / (sum(wins) + sum(losses) + sum(draws)) AS win_percent
-            FROM
-              top_ten
-            WHERE
-              rank <= 12
-            GROUP BY
-              player_name
-          ),
-          full_leaderboard AS (
-            SELECT
-              ROW_NUMBER() OVER (
+                    week_start,
+                    player_name
+            ),
+            weekly_scores AS (
+                SELECT
+                    week_start,
+                    player_name,
+                    LEAST(9, max(event_points)) AS week_points,
+                    sum(wins) AS wins,
+                    sum(losses) AS losses,
+                    sum(draws) AS draws
+                FROM
+                    all_events
+                GROUP BY
+                    week_start,
+                    player_name
+            ),
+            top_ten AS (
+                SELECT
+                    player_name,
+                    week_points,
+                    wins,
+                    losses,
+                    draws,
+                    ROW_NUMBER() OVER (
+                        PARTITION BY
+                            player_name
+                        ORDER BY
+                            week_points DESC
+                    ) AS rank
+                FROM
+                    weekly_scores
+            ),
+            grouped AS (
+                SELECT
+                    player_name,
+                    sum(week_points) AS total_points,
+                    100.0 * sum(wins) / (sum(wins) + sum(losses) + sum(draws)) AS win_percent
+                FROM
+                    top_ten
+                WHERE
+                    rank <= 12
+                GROUP BY
+                    player_name
+            ),
+            full_leaderboard AS (
+                SELECT
+                    ROW_NUMBER() OVER (
+                        ORDER BY
+                            total_points DESC,
+                            win_percent DESC,
+                            player_name
+                    ) AS rank,
+                    player_name,
+                    total_points AS points,
+                    ROUND(win_percent, 2) AS win_percent
+                FROM
+                    grouped
+            ),
+            player_name AS (
+                SELECT
+                    player_name
+                FROM
+                    player_names
+                WHERE
+                    submitter_id = {user_id}
+                GROUP BY
+                    player_name
                 ORDER BY
-                  total_points DESC,
-                  win_percent DESC,
-                  player_name
-              ) AS rank,
-              player_name,
-              total_points AS points,
-              ROUND(win_percent, 2) AS win_percent
-            FROM
-              grouped
-          ),
-          player_name AS (
-            SELECT
-              player_name
-            FROM
-              player_names
-            WHERE
-              submitter_id = {user_id}
-            GROUP BY
-              player_name
-            ORDER BY
-              COUNT(*) DESC
-            LIMIT
-              1
-          )
+                    COUNT(*) DESC
+                LIMIT
+                    1
+            )
         SELECT
-          fl.rank,
-          fl.points,
-          fl.win_percent
+            fl.rank,
+            fl.points,
+            fl.win_percent
         FROM
-          full_leaderboard fl
-          INNER JOIN player_name pn ON UPPER(fl.player_name) = UPPER(pn.player_name)
+            full_leaderboard fl
+            INNER JOIN player_name pn ON UPPER(fl.player_name) = UPPER(pn.player_name)
         """
 
         await cur.execute(command)  # type: ignore[arg-type]
@@ -182,29 +182,20 @@ async def GetStorePlayerStanding(league: League, user_id: int) -> PlayerStanding
             WHERE
               e.league_id = {league.id}
           ),
-          name_translate AS (
-              SELECT
-                COALESCE(pn.submitter_id::text, lr.player_name) AS player_name,
-                wins,
-                losses,
-                draws
-              FROM
-                league_results lr
-                LEFT JOIN player_names pn ON pn.discord_id = lr.discord_id
-                AND UPPER(pn.player_name) = UPPER(lr.player_name)
-          ),
           grouped AS (
             SELECT
               player_name,
+              discord_id,
               (3 * SUM(wins) + SUM(draws)) AS points,
               ROUND(
                 100.0 * SUM(wins) / (SUM(wins) + SUM(losses) + SUM(draws)),
                 2
               ) AS win_percent
             FROM
-              name_translate
+              league_results
             GROUP BY
-              player_name
+              player_name,
+              discord_id
             ORDER BY
               points DESC,
               win_percent DESC,
@@ -219,12 +210,15 @@ async def GetStorePlayerStanding(league: League, user_id: int) -> PlayerStanding
           )
         SELECT
           points,
+          r.player_name,
           win_percent,
           rank
         FROM
           ranked r
+          LEFT JOIN player_names pn ON upper(pn.player_name) = upper(r.player_name)
+          AND pn.discord_id = r.discord_id
         WHERE
-          r.player_name = {user_id}::text          
+          pn.submitter_id = {user_id}        
         """
 
         await cur.execute(command)  # type: ignore[arg-type]
@@ -264,16 +258,16 @@ async def GetFullLeagueLeaderboard(league: League) -> list[TopPlayers]:
         conn.cursor(row_factory=class_row(TopPlayers)) as cur,
     ):
         command = """
-        SELECT
-            rank,
-            player_name,
-            points,
-            win_percent
-        FROM
-            league_leaderboards
-        WHERE
-            league_id = %s
-        """
+                SELECT
+                        rank,
+                        player_name,
+                        points,
+                        win_percent
+                FROM
+                        league_leaderboards
+                WHERE
+                        league_id = %s
+                """
 
         await cur.execute(command, [league.id])
         rows = await cur.fetchall()
@@ -286,84 +280,84 @@ async def GetHubFullLeagueLeaderboard(league: League) -> list[TopPlayers]:
         conn.cursor(row_factory=class_row(TopPlayers)) as cur,
     ):
         command = """
-        WITH
-          all_events AS (
-            SELECT
-              date_trunc('week', event_date) AS week_start,
-              INITCAP(fs.player_name) AS player_name,
-              3 * wins + draws AS event_points,
-              wins,
-              losses,
-              draws
-            FROM
-              leagues l
-              INNER JOIN hub_league_stores hls ON hls.league_id = l.id
-              INNER JOIN events e ON e.discord_id = hls.store_discord_id
-              AND e.event_date >= l.start_date
-              AND e.event_date <= l.end_date
-              AND e.format_id = l.format_id
-              INNER JOIN full_standings fs ON fs.event_id = e.id
-            WHERE
-              l.id = %s
-            ORDER BY
-              week_start,
-              player_name
-          ),
-          weekly_scores AS (
-            SELECT
-              week_start,
-              player_name,
-              LEAST(9, max(event_points)) AS week_points,
-              sum(wins) AS wins,
-              sum(losses) AS losses,
-              sum(draws) AS draws
-            FROM
-              all_events
-            GROUP BY
-              week_start,
-              player_name
-          ),
-          top_ten AS (
-            SELECT
-              player_name,
-              week_points,
-              wins,
-              losses,
-              draws,
-              ROW_NUMBER() OVER (
-                PARTITION BY
-                  player_name
-                ORDER BY
-                  week_points DESC
-              ) AS rank
-            FROM
-              weekly_scores
-          ),
-          grouped AS (
-            SELECT
-              player_name,
-              sum(week_points) AS total_points,
-              100.0 * sum(wins) / (sum(wins) + sum(losses) + sum(draws)) AS win_percent
-            FROM
-              top_ten
-            WHERE
-              rank <= 12
-            GROUP BY
-              player_name
-          )
-        SELECT
-          ROW_NUMBER() OVER (
-            ORDER BY
-              total_points DESC,
-              win_percent DESC,
-              player_name
-          ) AS rank,
-          player_name,
-          total_points AS points,
-          ROUND(win_percent, 2) AS win_percent
-        FROM
-          grouped
-        """
+                WITH
+                    all_events AS (
+                        SELECT
+                            date_trunc('week', event_date) AS week_start,
+                            INITCAP(fs.player_name) AS player_name,
+                            3 * wins + draws AS event_points,
+                            wins,
+                            losses,
+                            draws
+                        FROM
+                            leagues l
+                            INNER JOIN hub_league_stores hls ON hls.league_id = l.id
+                            INNER JOIN events e ON e.discord_id = hls.store_discord_id
+                            AND e.event_date >= l.start_date
+                            AND e.event_date <= l.end_date
+                            AND e.format_id = l.format_id
+                            INNER JOIN full_standings fs ON fs.event_id = e.id
+                        WHERE
+                            l.id = %s
+                        ORDER BY
+                            week_start,
+                            player_name
+                    ),
+                    weekly_scores AS (
+                        SELECT
+                            week_start,
+                            player_name,
+                            LEAST(9, max(event_points)) AS week_points,
+                            sum(wins) AS wins,
+                            sum(losses) AS losses,
+                            sum(draws) AS draws
+                        FROM
+                            all_events
+                        GROUP BY
+                            week_start,
+                            player_name
+                    ),
+                    top_ten AS (
+                        SELECT
+                            player_name,
+                            week_points,
+                            wins,
+                            losses,
+                            draws,
+                            ROW_NUMBER() OVER (
+                                PARTITION BY
+                                    player_name
+                                ORDER BY
+                                    week_points DESC
+                            ) AS rank
+                        FROM
+                            weekly_scores
+                    ),
+                    grouped AS (
+                        SELECT
+                            player_name,
+                            sum(week_points) AS total_points,
+                            100.0 * sum(wins) / (sum(wins) + sum(losses) + sum(draws)) AS win_percent
+                        FROM
+                            top_ten
+                        WHERE
+                            rank <= 12
+                        GROUP BY
+                            player_name
+                    )
+                SELECT
+                    ROW_NUMBER() OVER (
+                        ORDER BY
+                            total_points DESC,
+                            win_percent DESC,
+                            player_name
+                    ) AS rank,
+                    player_name,
+                    total_points AS points,
+                    ROUND(win_percent, 2) AS win_percent
+                FROM
+                    grouped
+                """
 
         await cur.execute(command, [league.id])
         rows = await cur.fetchall()
@@ -376,30 +370,30 @@ async def GetLeagues(discord_id: int, game_id: int, format_id: int) -> list[Leag
         conn.cursor(row_factory=class_row(League)) as cur,
     ):
         command = """
-        SELECT
-            id,
-            discord_id,
-            game_id,
-            format_id,
-            name,
-            start_date,
-            end_date,
-            top_cut,
-            description,
-            created_by,
-            last_updated,
-            created_date,
-            updated_by,
-            store_ids
-        FROM
-            leagues_view l
-        WHERE
-            discord_id = %s
-            AND game_id = %s
-            AND format_id = %s
-        ORDER BY
-            end_date DESC, start_date DESC
-        """
+                SELECT
+                        id,
+                        discord_id,
+                        game_id,
+                        format_id,
+                        name,
+                        start_date,
+                        end_date,
+                        top_cut,
+                        description,
+                        created_by,
+                        last_updated,
+                        created_date,
+                        updated_by,
+                        store_ids
+                FROM
+                        leagues_view l
+                WHERE
+                        discord_id = %s
+                        AND game_id = %s
+                        AND format_id = %s
+                ORDER BY
+                        end_date DESC, start_date DESC
+                """
 
         await cur.execute(command, [discord_id, game_id, format_id])
         rows = await cur.fetchall()
@@ -422,18 +416,18 @@ async def UpdateLeague(
         conn.cursor(row_factory=scalar_row) as cur,
     ):
         command = """
-        UPDATE leagues
-        SET
-            name = %s,
-            description = %s,
-            start_date = %s,
-            end_date = %s,
-            top_cut = %s,
-            last_updated = NOW(),
-            updated_by = %s
-        WHERE id = %s
-        RETURNING id
-        """
+                UPDATE leagues
+                SET
+                        name = %s,
+                        description = %s,
+                        start_date = %s,
+                        end_date = %s,
+                        top_cut = %s,
+                        last_updated = NOW(),
+                        updated_by = %s
+                WHERE id = %s
+                RETURNING id
+                """
 
         criteria = [
             league_name,
@@ -468,32 +462,32 @@ async def InsertLeague(
         conn.cursor(row_factory=scalar_row) as cur,
     ):
         command = """
-        INSERT INTO leagues (
-            name,
-            description,
-            start_date,
-            end_date,
-            top_cut,
-            discord_id,
-            game_id,
-            format_id,
-            created_by,
-            created_date
-        )
-        VALUES (
-            %s,
-            %s,
-            %s,
-            %s,
-            %s,
-            %s,
-            %s,
-            %s,
-            %s,
-            NOW()
-        )
-        RETURNING id
-        """
+                INSERT INTO leagues (
+                        name,
+                        description,
+                        start_date,
+                        end_date,
+                        top_cut,
+                        discord_id,
+                        game_id,
+                        format_id,
+                        created_by,
+                        created_date
+                )
+                VALUES (
+                        %s,
+                        %s,
+                        %s,
+                        %s,
+                        %s,
+                        %s,
+                        %s,
+                        %s,
+                        %s,
+                        NOW()
+                )
+                RETURNING id
+                """
 
         criteria = [
             league_name,
