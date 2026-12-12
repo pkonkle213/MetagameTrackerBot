@@ -210,6 +210,7 @@ async def GetStorePlayerStanding(league: League, user_id: int) -> PlayerStanding
           )
         SELECT
           points,
+          r.player_name,
           win_percent,
           rank
         FROM
