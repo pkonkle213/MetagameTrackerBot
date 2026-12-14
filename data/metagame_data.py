@@ -113,7 +113,9 @@ async def OneEventMetagame(event: Event) -> list[MetagameResult]:
         return rows
 
 
-async def GetTheMetagame(criteria: str) -> list[MetagameResult]:
+async def GetTheMetagame(
+    criteria: str, minimum_metagame_percent: float = 0.02
+) -> list[MetagameResult]:
     async with (
         await AsyncConnection.connect(DATABASE_URL) as conn,
         conn.cursor(row_factory=class_row(MetagameResult)) as cur,
@@ -140,12 +142,12 @@ async def GetTheMetagame(criteria: str) -> list[MetagameResult]:
         FROM
             GROUPED
         WHERE
-            metagame_percent >= 0.02
+            metagame_percent >= %s
         ORDER BY
             2 DESC,
             3 DESC
         """
 
-        await cur.execute(command)  # type: ignore[arg-type]
+        await cur.execute(command, [minimum_metagame_percent])  # type: ignore[arg-type]
         rows = await cur.fetchall()
         return rows

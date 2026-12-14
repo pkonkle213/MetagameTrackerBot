@@ -7,7 +7,8 @@ async def GetWholeMetagame(
     game_id: int,
     format_id: int,
     start_date: date,
-    end_date: date
+    end_date: date,
+    minimum_metagame_percent: float = 0.02,
 ) -> list[MetagameResult]:
     criteria = f"""
     SELECT
@@ -28,7 +29,7 @@ async def GetWholeMetagame(
         AND s.used_for_data = TRUE
     """
 
-    return await GetTheMetagame(criteria)
+    return await GetTheMetagame(criteria, minimum_metagame_percent)
 
 
 async def RegionLockedMetagame(
