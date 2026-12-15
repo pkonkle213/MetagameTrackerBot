@@ -40,6 +40,39 @@ def _stripe_event_datetime(value: object) -> datetime | None:
     return None
 
 
+def _stripe_period_datetime(value: object) -> datetime | None:
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return datetime.fromtimestamp(value, tz=timezone.utc)
+    return None
+
+
+def _invoice_subscription_id(invoice: dict) -> str | None:
+    subscription = invoice.get("subscription")
+    if subscription is None:
+        parent = invoice.get("parent") or {}
+        subscription_details = parent.get("subscription_details") or {}
+        subscription = subscription_details.get("subscription")
+    return _stripe_object_id(subscription)
+
+
+def _invoice_period_datetime(invoice: dict, boundary: str) -> datetime | None:
+    direct_period = _stripe_period_datetime(invoice.get(f"period_{boundary}"))
+    if direct_period is not None:
+        return direct_period
+
+    period_values = []
+    lines = invoice.get("lines") or {}
+    for line in lines.get("data") or []:
+        period = line.get("period") or {}
+        value = _stripe_period_datetime(period.get(boundary))
+        if value is not None:
+            period_values.append(value)
+
+    if not period_values:
+        return None
+    return min(period_values) if boundary == "start" else max(period_values)
+
+
 async def _send_payment_confirmation_to_channel(
     bot: discord.Client, message: str
 ) -> None:
@@ -162,8 +195,101 @@ async def handle_stripe_webhook(
                 f"> **Subscription:** "
                 f"`{_stripe_object_id(session.get('subscription'))}`",
             )
+    elif event.get("type") == "invoice.paid":
+        await _handle_recurring_invoice_paid(event, bot)
 
     return web.Response(status=200, text="OK")
+
+
+async def _handle_recurring_invoice_paid(
+    event: dict, bot: discord.Client
+) -> None:
+    invoice = event.get("data", {}).get("object", {})
+    if invoice.get("billing_reason") != "subscription_cycle":
+        return
+
+    event_id = event.get("id")
+    invoice_id = invoice.get("id")
+    subscription_id = _invoice_subscription_id(invoice)
+    if not all(
+        isinstance(value, str) and value
+        for value in (event_id, invoice_id, subscription_id)
+    ):
+        print("Ignoring Stripe invoice event with incomplete identifiers")
+        return
+
+    context = await payments_data.GetSubscriptionPaymentContext(subscription_id)
+    currency = invoice.get("currency", "usd").upper()
+    amount = _usd_amount_from_minor_units(invoice.get("amount_paid"))
+    status_transitions = invoice.get("status_transitions") or {}
+    payment_date = _stripe_event_datetime(
+        status_transitions.get("paid_at") or event.get("created")
+    )
+    inserted = await payments_data.RecordInvoicePayment(
+        discord_id=context.discord_id if context else None,
+        user_id=context.user_id if context else None,
+        payment_date=payment_date,
+        amount=amount,
+        invoice_id=invoice_id,
+        subscription_id=subscription_id,
+        subscription_level=context.subscription_level if context else None,
+        billing_interval=context.billing_interval if context else None,
+        stripe_event_id=event_id,
+        period_start=_invoice_period_datetime(invoice, "start"),
+        period_end=_invoice_period_datetime(invoice, "end"),
+    )
+    if not inserted:
+        return
+
+    access_update_status = (
+        "No access update ran (subscription is not linked to a bot account)."
+    )
+    if context and context.subscription_level == "store":
+        await apu.UpdatePaidStores()
+        access_update_status = "Paid store access was refreshed successfully."
+    elif context and context.subscription_level == "player":
+        await apu.UpdatePaidUsers()
+        access_update_status = "Paid player access was refreshed successfully."
+
+    user_label = (
+        f"<@{context.user_id}> (`{context.user_id}`)"
+        if context and context.user_id
+        else f"unlinked subscription `{subscription_id}`"
+    )
+    amount_label = (
+        f"{amount:.2f} {currency}" if amount is not None else "Unknown amount"
+    )
+    interval_label = {
+        "month": "monthly",
+        "year": "yearly",
+    }.get(context.billing_interval if context else None, "recurring")
+
+    if context and context.user_id:
+        try:
+            user = await bot.fetch_user(context.user_id)
+            await user.send(
+                f"Your {interval_label} subscription renewal was paid successfully.\n"
+                f"> **Tier:** {(context.subscription_level or 'subscription').title()}\n"
+                f"> **Amount:** {amount_label}\n"
+                f"> **Invoice:** `{invoice_id}`"
+            )
+            print(f"Stripe renewal DM sent to user {context.user_id}")
+        except Exception as error:
+            print(f"Failed to send Stripe renewal DM: {type(error).__name__}")
+
+    tier_label = (
+        (context.subscription_level or "Unknown").title() if context else "Unknown"
+    )
+    await _send_payment_confirmation_to_channel(
+        bot,
+        "Stripe subscription renewal paid\n"
+        f"> **Customer:** {user_label}\n"
+        f"> **Tier:** {tier_label}\n"
+        f"> **Billing:** {interval_label.title()} ({amount_label})\n"
+        f"> **Access update:** {access_update_status}\n"
+        f"> **Invoice:** `{invoice_id}`\n"
+        f"> **Subscription:** `{subscription_id}`",
+    )
 
 
 async def handle_health_and_legal(request: web.Request) -> web.Response:

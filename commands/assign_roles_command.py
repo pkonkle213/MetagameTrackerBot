@@ -31,9 +31,7 @@ def parse_discord_id(value: str) -> int:
     return target_user_id
 
 
-async def get_assignment_guild(
-    bot: commands.Bot, guild_id: int
-) -> discord.Guild:
+async def get_assignment_guild(bot: commands.Bot, guild_id: int) -> discord.Guild:
     guild = bot.get_guild(guild_id)
     if guild is not None:
         return guild
@@ -41,14 +39,10 @@ async def get_assignment_guild(
     try:
         return await bot.fetch_guild(guild_id)
     except (discord.NotFound, discord.Forbidden) as error:
-        raise LookupError(
-            f"The bot cannot access Discord guild {guild_id}."
-        ) from error
+        raise LookupError(f"The bot cannot access Discord guild {guild_id}.") from error
 
 
-async def assign_mt_roles(
-    guild: discord.Guild, requester_id: int
-) -> discord.Member:
+async def assign_mt_roles(guild: discord.Guild, requester_id: int) -> discord.Member:
     role_names = [MTBRoles.MTSubmitter.name, MTBRoles.MTStore.name]
     available_roles = await guild.fetch_roles()
     roles = [
@@ -62,9 +56,7 @@ async def assign_mt_roles(
         )
         for name in role_names
     ]
-    missing_roles = [
-        name for name, role in zip(role_names, roles) if role is None
-    ]
+    missing_roles = [name for name, role in zip(role_names, roles) if role is None]
     if missing_roles:
         raise ValueError(
             f"Required roles not found in the target guild: {', '.join(missing_roles)}"

@@ -244,6 +244,151 @@ class StripeWebhookRouteTests(unittest.IsolatedAsyncioTestCase):
             channel_confirmation,
         )
 
+    async def test_records_and_notifies_paid_subscription_renewal(self):
+        paid_at = int(datetime(2026, 12, 9, 22, 1, tzinfo=timezone.utc).timestamp())
+        period_start = int(
+            datetime(2026, 12, 9, tzinfo=timezone.utc).timestamp()
+        )
+        period_end = int(
+            datetime(2027, 1, 9, tzinfo=timezone.utc).timestamp()
+        )
+        event = {
+            "id": "evt_renewal",
+            "created": paid_at,
+            "type": "invoice.paid",
+            "data": {
+                "object": {
+                    "id": "in_renewal",
+                    "subscription": "sub_monthly",
+                    "billing_reason": "subscription_cycle",
+                    "amount_paid": 500,
+                    "currency": "usd",
+                    "status_transitions": {"paid_at": paid_at},
+                    "lines": {
+                        "data": [
+                            {
+                                "period": {
+                                    "start": period_start,
+                                    "end": period_end,
+                                }
+                            }
+                        ]
+                    },
+                }
+            },
+        }
+        context = stripe_webhook_service.payments_data.SubscriptionPaymentContext(
+            discord_id=654321,
+            user_id=123456,
+            subscription_level="player",
+            billing_interval="month",
+        )
+        self.bot.fetch_user = AsyncMock()
+        self.bot.fetch_user.return_value.send = AsyncMock()
+        confirmation_channel = Mock()
+        confirmation_channel.send = AsyncMock()
+        self.bot.get_channel.return_value = confirmation_channel
+
+        with (
+            patch.object(
+                stripe_webhook_service.settings,
+                "STRIPE_WEBHOOK_SECRET",
+                self.signing_secret,
+            ),
+            patch.object(
+                stripe_webhook_service.stripe.Webhook,
+                "construct_event",
+                return_value=Mock(to_dict=lambda: event),
+            ),
+            patch.object(
+                stripe_webhook_service.payments_data,
+                "GetSubscriptionPaymentContext",
+                new_callable=AsyncMock,
+                return_value=context,
+            ) as get_context,
+            patch.object(
+                stripe_webhook_service.payments_data,
+                "RecordInvoicePayment",
+                new_callable=AsyncMock,
+                return_value=True,
+            ) as record_invoice,
+            patch.object(
+                stripe_webhook_service.apu,
+                "UpdatePaidUsers",
+                new_callable=AsyncMock,
+            ) as update_paid_users,
+        ):
+            response = await self.client.post(
+                "/stripe/webhook",
+                data="{}",
+                headers={"Stripe-Signature": "test-signature"},
+            )
+
+        self.assertEqual(response.status, 200)
+        get_context.assert_awaited_once_with("sub_monthly")
+        record_invoice.assert_awaited_once_with(
+            discord_id=654321,
+            user_id=123456,
+            payment_date=datetime(2026, 12, 9, 22, 1),
+            amount=Decimal("5.00"),
+            invoice_id="in_renewal",
+            subscription_id="sub_monthly",
+            subscription_level="player",
+            billing_interval="month",
+            stripe_event_id="evt_renewal",
+            period_start=datetime(2026, 12, 9, tzinfo=timezone.utc),
+            period_end=datetime(2027, 1, 9, tzinfo=timezone.utc),
+        )
+        update_paid_users.assert_awaited_once()
+        self.bot.fetch_user.assert_awaited_once_with(123456)
+        user_message = self.bot.fetch_user.return_value.send.await_args.args[0]
+        self.assertIn("monthly subscription renewal was paid", user_message)
+        self.assertIn("5.00 USD", user_message)
+        confirmation = confirmation_channel.send.await_args.args[0]
+        self.assertIn("Stripe subscription renewal paid", confirmation)
+        self.assertIn("in_renewal", confirmation)
+
+    async def test_ignores_initial_subscription_invoice(self):
+        event = {
+            "id": "evt_initial_invoice",
+            "type": "invoice.paid",
+            "data": {
+                "object": {
+                    "id": "in_initial",
+                    "subscription": "sub_monthly",
+                    "billing_reason": "subscription_create",
+                    "amount_paid": 500,
+                    "currency": "usd",
+                }
+            },
+        }
+
+        with (
+            patch.object(
+                stripe_webhook_service.settings,
+                "STRIPE_WEBHOOK_SECRET",
+                self.signing_secret,
+            ),
+            patch.object(
+                stripe_webhook_service.stripe.Webhook,
+                "construct_event",
+                return_value=Mock(to_dict=lambda: event),
+            ),
+            patch.object(
+                stripe_webhook_service.payments_data,
+                "RecordInvoicePayment",
+                new_callable=AsyncMock,
+            ) as record_invoice,
+        ):
+            response = await self.client.post(
+                "/stripe/webhook",
+                data="{}",
+                headers={"Stripe-Signature": "test-signature"},
+            )
+
+        self.assertEqual(response.status, 200)
+        record_invoice.assert_not_awaited()
+
     async def test_duplicate_checkout_event_is_not_notified_again(self):
         event = {
             "id": "evt_duplicate",
